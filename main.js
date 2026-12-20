@@ -387,6 +387,18 @@ function screen(html){
 function enter(){
  localStorage.room=room;history.replaceState(null,'',location.pathname);ready=true;if(!activeCampaigns().some(([k])=>isEnrolled(k)))catalog=true;render()
 }
+function guestEntry(){
+ pop('ورود مهمان','<label>لینک دعوت گروه<input id="guestInvite" required dir="ltr" autocomplete="off"></label>',()=>{
+  let group
+  try{
+   const invitation=new URL(val('guestInvite'))
+   if(invitation.origin===location.origin&&invitation.pathname===location.pathname)group=invitation.hash.slice(1)
+  }catch{}
+  if(!uuid(group))return msg('لینک دعوت معتبر پاتوق را وارد کنید.')
+  location.replace(base+'#'+group)
+  location.reload()
+ })
+}
 async function openRoom(k){
  room=k
  if(room&&account){
@@ -394,7 +406,7 @@ async function openRoom(k){
   if(error)throw error
   if(data){s=data;return enter()}
  }
- screen(`<h2>${room?'پیوستن به گروه':'ورود به پاتوق'}</h2>${linked()?'<p>وارد شده‌اید · '+esc(account.email)+'</p><button onclick="logout()">خروج</button>':'<p>اگر قبلاً عضو شده‌اید، ابتدا در دستگاه قبلی از «حساب من» گوگل را وصل کنید. سپس اینجا با همان گوگل وارد شوید.</p>'+googleButton(false)}<p>${room?'نام و تیک‌های شما برای اعضای گروه قابل مشاهده است.':'برای پیوستن به دوستان لینک دعوت را باز کنید.'}</p>${room||linked()?`<form id="joinForm">نام نمایشی${field('nickname','',18)}<button>${room?'پیوستن':'ساخت گروه جدید'}${linked()?'':' به‌صورت مهمان'}</button></form>`:`<p>برای ساخت گروه جدید با گوگل وارد شوید.</p>`}${linked()?'':'<p class="muted">برای بازیابی حساب مهمان باید پیش از تعویض مرورگر آن را به گوگل وصل کنید.</p>'}`)
+ screen(`<h2>${room?'پیوستن به گروه':'ورود به پاتوق'}</h2>${linked()?'<p>وارد شده‌اید · '+esc(account.email)+'</p><button onclick="logout()">خروج</button>':'<p>اگر قبلاً عضو شده‌اید، ابتدا در دستگاه قبلی از «حساب من» گوگل را وصل کنید. سپس اینجا با همان گوگل وارد شوید.</p>'+googleButton(false)}${room?'<p>نام و تیک‌های شما برای اعضای گروه قابل مشاهده است.</p>':!linked()?'<button type="button" style="margin-inline-start:8px" onclick="guestEntry()">ورود مهمان</button>':''}${room||linked()?`<form id="joinForm">نام نمایشی${field('nickname','',18)}<button>${room?'پیوستن':'ساخت گروه جدید'}${linked()?'':' به‌صورت مهمان'}</button></form>`:`<p>برای ساخت گروه جدید با گوگل وارد شوید.</p>`}${linked()?'':'<p class="muted">برای بازیابی حساب مهمان باید پیش از تعویض مرورگر آن را به گوگل وصل کنید.</p>'}`)
  const joinForm=$('joinForm')
  if(!joinForm)return
  joinForm.onsubmit=async e=>{
