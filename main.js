@@ -160,7 +160,7 @@ function edit(fresh){
  const a=fresh?{name:'',slots:['نوبت ۱ 08:00'],color:colors[2],badges:[['⭐','اولین روز',1]]}:c()
  const tomorrow=shift(today,1), schedule=scheduleFor(tomorrow,a)
  const weekdays=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه']
- pop(fresh?'کمپین جدید':'تنظیمات کمپین',`نام کمپین${field('title',a.name)}رنگ<input type="color" id="color" value="${a.color}"><b>روزهای فعال</b><div style="display:flex;flex-wrap:wrap;gap:8px">${[6,0,1,2,3,4,5].map(i=>`<label><input style="width:auto;margin:4px" type="checkbox" name="weekday" value="${i}" ${schedule.days.includes(i)?'checked':''}>${weekdays[i]}</label>`).join('')}</div><label>نوع پاسخ<select id="responseMode">${[['check','تیک ساده'],['yesno','بله / خیر'],['prayer','اول وقت / غیر اول وقت'],['single','گزینه‌های دلخواه · انتخاب یک گزینه'],['multi','گزینه‌های دلخواه · انتخاب چند گزینه']].filter(([value])=>!online||value==='check'||k==='p'&&value==='prayer').map(([value,label])=>`<option value="${value}" ${responseMode(a,k)===value?'selected':''}>${label}</option>`).join('')}</select></label><label id="choiceFields" hidden>هر گزینه در یک خط<textarea id="responseChoices" maxlength="260" style="height:90px">${esc((a.responseChoices||[]).join('\n'))}</textarea></label><p>${fresh?'نام و ساعت نوبت‌ها را وارد کنید.':'تغییر نوبت‌ها و روزهای فعال از فردا اعمال می‌شود.'}</p><div id="slots"></div><button type="button" id="addSlot">＋ افزودن نوبت</button>`,()=>{
+ pop(fresh?'کمپین جدید':'تنظیمات کمپین',`نام کمپین${field('title',a.name)}رنگ<input type="color" id="color" value="${a.color}"><b>روزهای فعال</b><div style="display:flex;flex-wrap:wrap;gap:8px">${[6,0,1,2,3,4,5].map(i=>`<label><input style="width:auto;margin:4px" type="checkbox" name="weekday" value="${i}" ${schedule.days.includes(i)?'checked':''}>${weekdays[i]}</label>`).join('')}</div><label>نوع پاسخ<select id="responseMode">${[['check','تیک ساده'],['yesno','بله / خیر'],['prayer','اول وقت / غیر اول وقت'],['single','گزینه‌های دلخواه · انتخاب یک گزینه'],['multi','گزینه‌های دلخواه · انتخاب چند گزینه']].map(([value,label])=>`<option value="${value}" ${responseMode(a,k)===value?'selected':''}>${label}</option>`).join('')}</select></label><label id="choiceFields" hidden>هر گزینه در یک خط<textarea id="responseChoices" maxlength="260" style="height:90px">${esc((a.responseChoices||[]).join('\n'))}</textarea></label><p>${fresh?'نام و ساعت نوبت‌ها را وارد کنید.':'تغییر نوبت‌ها و روزهای فعال از فردا اعمال می‌شود.'}</p><div id="slots"></div><button type="button" id="addSlot">＋ افزودن نوبت</button>`,()=>{
   const slots=Array.from($('slots').children,el=>el.children[0].value.trim()+' '+el.children[1].value)
   const days=Array.from($('form').querySelectorAll('[name=weekday]:checked'),el=>+el.value)
   if(!slots.length||!days.length)return msg('حداقل یک نوبت و یک روز فعال انتخاب کنید.')
@@ -295,6 +295,7 @@ async function start(){
 
 setInterval(async()=>{if(online&&!ready||busy||$('modal').open||!s.people[me]||online&&(!db||me==="me"))return;let t=now();if(t!==today){day=today=t;render()}if(online){busy=true;try{let old=JSON.stringify(s);await rpc('read',{});if(JSON.stringify(s)!==old)render()}catch{msg('همگام‌سازی ناموفق بود')}finally{busy=false}}},15000)
 start()
+
 
 
 
