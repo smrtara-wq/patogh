@@ -1,0 +1,82 @@
+name: Build Patogh Android launcher
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/android-launcher.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Build and verify Android launcher
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_tools="$ANDROID_HOME/build-tools/35.0.0"
+          platform="$ANDROID_HOME/platforms/android-35/android.jar"
+          if [[ ! -x "$build_tools/aapt2" || ! -f "$platform" ]]; then
+            sdkmanager 'build-tools;35.0.0' 'platforms;android-35'
+          fi
+          mkdir -p classes res/drawable dex
+          cat > AndroidManifest.xml <<'XML'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.smrtarawq.patogh" android:versionCode="1" android:versionName="1.0">
+            <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35" />
+            <application android:label="پاتوق" android:icon="@drawable/patogh" android:allowBackup="false">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          XML
+          cat > res/drawable/patogh.xml <<'XML'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+            <path android:fillColor="#7051CC" android:pathData="M0,0h48v48h-48z" />
+            <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12,24L21,33L36,15" />
+          </vector>
+          XML
+          cat > MainActivity.java <<'JAVA'
+          package io.github.smrtarawq.patogh;
+
+          import android.app.Activity;
+          import android.content.ActivityNotFoundException;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.widget.Toast;
+
+          public final class MainActivity extends Activity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  Intent browser = new Intent(Intent.ACTION_VIEW,
+                      Uri.parse("https://smrtara-wq.github.io/patogh/"));
+                  browser.addCategory(Intent.CATEGORY_BROWSABLE);
+                  try {
+                      startActivity(browser);
+                  } catch (ActivityNotFoundException error) {
+                      Toast.makeText(this, "یک مرورگر نصب کنید.", Toast.LENGTH_LONG).show();
+                  }
+                  finish();
+              }
+          }
+          JAVA
+          "$build_tools/aapt2" compile --dir res -o compiled.zip
+          "$build_tools/aapt2" link -o unsigned.apk -I "$platform" --manifest AndroidManifest.xml compiled.zip
+          javac --release 8 -encoding UTF-8 -classpath "$platform" -d classes MainActivity.java
+          "$build_tools/d8" --lib "$platform" --min-api 23 --output dex classes/io/github/smrtarawq/patogh/MainActivity.class
+          (cd dex && zip -q ../unsigned.apk classes.dex)
+          "$build_tools/zipalign" -f 4 unsigned.apk aligned.apk
+          keytool -genkeypair -keystore build-signing.jks -storepass android -keypass android -alias patogh -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Patogh Android launcher'
+          "$build_tools/apksigner" sign --ks build-signing.jks --ks-pass pass:android --out patogh.apk aligned.apk
+          "$build_tools/apksigner" verify --verbose patogh.apk
+          "$build_tools/aapt2" dump badging patogh.apk | head -n 10
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: patogh-android
+          path: patogh.apk
+          if-no-files-found: error
