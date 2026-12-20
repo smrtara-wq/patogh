@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),fa=n=>String(n).replace(/\d/g,x=>'۰۱۲۳۴۵۶۷۸۹'[x]),date=(d,opt)=>new Date(d+'T12:00').toLocaleDateString('fa-IR',opt),key=t=>new Date(t).toISOString().slice(0,10),shift=(d,i)=>key(Date.parse(d)+86400000*i),now=()=>key(Date.now()+12600000)
-let today=now(),day=today,id='p',me='me',db,room=location.hash.slice(1)||localStorage.room,online=!!URL_DB,busy=false,timer
+const mainRoom='05992a2d-9065-43ce-bcd8-7e8d32d93daf'
+let today=now(),day=today,id='p',me='me',db,room=mainRoom,online=!!URL_DB,busy=false,timer
 const colors=['#7051cc','#158575','#306cc4','#ba476f','#bf601f','#445067']
 let s=JSON.parse((online?null:localStorage.ham1)||'null')||{owner:me,people:{me:'من'},marks:{},campaigns:{p:{name:'نماز روزانه',color:colors[0],slots:['صبح 05:00','ظهر 12:15','عصر 15:30','مغرب 17:30','عشا 19:30'],badges:[['🌱','اولین قدم',1],['🌙','هفت شب',7],['🕌','یک ماه',30]]},e:{name:'ورزش',color:colors[1],slots:['تمرین 18:00'],badges:[['👟','شروع',1],['💪','پرانرژی',5],['🏆','قهرمان',21]]}}}
 const people=()=>Object.keys(s.people).filter(u=>isEnrolled(id,u)),admin=()=>me===s.owner,c=()=>s.campaigns[id],mark=(u,d,i)=>[id,u,d,i].join('/'),hit=(u,d)=>slotsFor(d,u).filter((_,i)=>completed(s.marks[mark(u,d,i)])).length,full=(u,d)=>slotsFor(d,u).length>0&&hit(u,d)===slotsFor(d,u).length,range=(d,n)=>Array.from({length:n},(_,i)=>shift(d,i+1-n))
@@ -400,12 +401,11 @@ if(busy)return;busy=true
 try{if(online)await rpc(op,p);else{if(op==='workout'){s.workoutDays||={};s.workoutDays[me]||={};s.workoutDays[me][shift(today,1)]=p.days}if(op==='campaign_join'||op==='campaign_leave')updateLocalMembership(p.id,op==='campaign_join');if(op==='campaign_delete')s.campaigns[p.id].archivedAt=new Date().toISOString();if(op==='name')s.people[me]=p.name;if(op==='save')s.campaigns[p.id]=p.a;if(op==='tick'){let k=mark(me,p.day,p.i);if(p.on)s.marks[k]=p.answers||p.status||true;else delete s.marks[k]}localStorage.ham1=JSON.stringify(s)}
 if(op==='save'){id=p.id;home=false;catalog=false}
 if(['campaign_leave','campaign_delete','campaign_join'].includes(op)){home=true;catalog=true;day=today}
-if(op==='join'){home=true;catalog=true;ready=true;localStorage.room=room;history.replaceState(null,'',location.pathname)}
+if(op==='join'){home=true;catalog=true;ready=true;history.replaceState(null,'',location.pathname)}
 $('modal').close();render()
 }catch(e){msg('ذخیره نشد. اتصال، ظرفیت گروه و تنظیمات را بررسی کنید.')}finally{busy=false}}
 let account,ready=false
 const base=location.origin+location.pathname
-const uuid=x=>/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(x||'')
 const linked=()=>account?.identities?.some(x=>x.provider==='google')
 const googleButton=link=>`<button type="button" class="primary" onclick="google(${link})">${link?'اتصال همین حساب به گوگل':'ورود با گوگل'}</button>`
 function profile(){
@@ -417,7 +417,6 @@ async function google(link){
  busy=true
  try{
   if(link&&(!ready||linked()))throw Error()
-  sessionStorage.oauthRoom=room||''
   sessionStorage.expectedUser=link?me:''
   const options={provider:'google',options:{redirectTo:base,queryParams:{prompt:'select_account'}}}
   const res=link?await db.auth.linkIdentity(options):await db.auth.signInWithOAuth(options)
@@ -428,58 +427,51 @@ async function logout(){
  if(!linked()||!confirm('از این دستگاه خارج می‌شوید؟'))return
  const {error}=await db.auth.signOut({scope:'local'})
  if(error)return msg('خروج انجام نشد.')
- localStorage.removeItem('room');location.replace(base)
+ location.replace(base)
 }
 function screen(html){
  $('app').innerHTML='<main style="max-width:510px;margin:9vh auto"><section class="panel"><h1>پاتوق</h1>'+html+'</section></main>'
 }
 function enter(){
- localStorage.room=room;history.replaceState(null,'',location.pathname);ready=true;if(!activeCampaigns().some(([k])=>isEnrolled(k)))catalog=true;render()
+ history.replaceState(null,'',location.pathname);ready=true;if(!activeCampaigns().some(([k])=>isEnrolled(k)))catalog=true;render()
 }
-function guestEntry(){
- pop('ورود مهمان','<label>لینک دعوت گروه<input id="guestInvite" required dir="ltr" autocomplete="off"></label>',()=>{
-  let group
-  try{
-   const invitation=new URL(val('guestInvite'))
-   if(invitation.origin===location.origin&&invitation.pathname===location.pathname)group=invitation.hash.slice(1)
-  }catch{}
-  if(!uuid(group))return msg('لینک دعوت معتبر پاتوق را وارد کنید.')
-  location.replace(base+'#'+group)
-  location.reload()
- })
-}
-async function openRoom(k){
- room=k
- if(room&&account){
-  const {data,error}=await db.rpc('hamrah',{r:room,op:'read',p:{}})
-  if(error)throw error
-  if(data){s=data;return enter()}
- }
- screen(`<h2>${room?'پیوستن به گروه':'ورود به پاتوق'}</h2>${linked()?'<p>وارد شده‌اید · '+esc(account.email)+'</p><button onclick="logout()">خروج</button>':'<p>اگر قبلاً عضو شده‌اید، ابتدا در دستگاه قبلی از «حساب من» گوگل را وصل کنید. سپس اینجا با همان گوگل وارد شوید.</p>'+googleButton(false)}${room?'<p>نام و تیک‌های شما برای اعضای گروه قابل مشاهده است.</p>':!linked()?'<button type="button" style="margin-inline-start:8px" onclick="guestEntry()">ورود مهمان</button>':''}${room||linked()?`<form id="joinForm">نام نمایشی${field('nickname','',18)}<button>${room?'پیوستن':'ساخت گروه جدید'}${linked()?'':' به‌صورت مهمان'}</button></form>`:`<p>برای ساخت گروه جدید با گوگل وارد شوید.</p>`}${linked()?'':'<p class="muted">برای بازیابی حساب مهمان باید پیش از تعویض مرورگر آن را به گوگل وصل کنید.</p>'}`)
- const joinForm=$('joinForm')
- if(!joinForm)return
- joinForm.onsubmit=async e=>{
+function roomJoinScreen(){
+ const suggested=String(account?.user_metadata?.full_name||account?.user_metadata?.name||'').trim().slice(0,18)
+ const signedIn=linked()
+ screen(`<h2>ورود به گروه پاتوق</h2><p>نام نمایشی و ثبت‌های کمپین برای اعضای گروه قابل مشاهده است.</p>
+ ${signedIn?'':googleButton(false)}
+ <form id="joinForm"><label>نام نمایشی${field('nickname',suggested,18)}</label><button type="submit">${signedIn?'عضویت در گروه':'ورود مهمان'}</button></form>
+ ${signedIn?'<button class="link" onclick="logout()">ورود با حساب دیگر</button>':''}`)
+ $('joinForm').onsubmit=async e=>{
   e.preventDefault()
   if(busy)return
   if(!account){
    busy=true
-   try{const res=await db.auth.signInAnonymously();if(res.error||!res.data.user)throw Error();account=res.data.user;me=account.id}
-   catch{return msg('ورود مهمان انجام نشد. دوباره تلاش کنید.')}finally{busy=false}
+   try{
+    const res=await db.auth.signInAnonymously()
+    if(res.error||!res.data.user)throw res.error||Error()
+    account=res.data.user;me=account.id
+   }catch{return msg('ورود مهمان انجام نشد. دوباره تلاش کنید.')}
+   finally{busy=false}
   }
-  const create=!room
-  if(create)room=crypto.randomUUID()
-  await change('join',{name:val('nickname'),create,campaigns:s.campaigns})
-  if(!ready&&create)room=null
+  await change('join',{name:val('nickname')})
  }
 }
+async function openMainRoom(){
+ if(account){
+  const {data,error}=await db.rpc('hamrah',{r:mainRoom,op:'read',p:{}})
+  if(error)throw error
+  if(data){s=data;return enter()}
+ }
+ roomJoinScreen()
+}
+
 async function start(){
  if(!online)return render()
  screen('<p>در حال اتصال…</p>')
  const q=new URLSearchParams(location.search),hash=location.hash.slice(1)
  const callback=q.has('code')||q.has('error')||hash.includes('error=')
  const expected=callback?sessionStorage.expectedUser:null
- room=uuid(hash)?hash:callback?sessionStorage.oauthRoom:localStorage.room
- if(!uuid(room))room=null
  try{
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm')
  db=createClient(URL_DB,PUBLIC_KEY,{auth:{flowType:'pkce',detectSessionInUrl:false}})
@@ -496,14 +488,8 @@ async function start(){
   if(user.error)throw user.error
   account=user.data.user;me=account.id
   if(expected&&expected!==me)throw Error()
-  if(!room&&linked()){
-   const {data,error}=await db.rpc('patogh_my_rooms')
-   if(error)throw error
-   if(data.length===1)room=data[0].rid
-   if(data.length>1)return screen('<p>گروه خود را انتخاب کنید</p>'+data.filter(x=>uuid(x.rid)).map(x=>`<p><a href="#${x.rid}" onclick="location.replace(base+'#${x.rid}');location.reload();return false">${esc(x.nickname)} · ${x.manager?'مدیر':'عضو'} · ${esc(x.rid.slice(0,6))}</a></p>`).join(''))
-  }
  }
- await openRoom(room)
+ await openMainRoom()
  if(failed||callback&&!linked())msg('اتصال کامل نشد. ممکن است این گوگل قبلاً به حساب دیگری متصل شده باشد.')
  else if(callback)msg('ورود با گوگل انجام شد.')
  }catch{screen('<p>دسترسی به حساب تأیید نشد. مرورگر را پاک نکنید.</p><button onclick="location.reload()">تلاش دوباره</button>')}
