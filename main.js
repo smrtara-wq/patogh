@@ -85,7 +85,7 @@ async function openRoom(k){
   if(error)throw error
   if(data){s=data;return enter()}
  }
- screen(`<h2>${room?'پیوستن به گروه':'ورود به پاتوق'}</h2>${linked()?'<p>وارد شده‌اید · '+esc(account.email)+'</p><button onclick="logout()">خروج</button>':'<p>اگر قبلاً عضو شده‌اید، ابتدا در دستگاه قبلی از «حساب من» گوگل را وصل کنید. سپس اینجا با همان گوگل وارد شوید.</p>'+googleButton(false)}<p>${room?'نام و تیک‌های شما برای اعضای گروه قابل مشاهده است.':'برای پیوستن به دوستان لینک دعوت را باز کنید.'}</p><form id="joinForm">نام نمایشی${field('nickname','',18)}<button>${room?'پیوستن':'ساخت گروه جدید'}${linked()?'':' به‌صورت مهمان'}</button></form>${linked()?'':'<p class="muted">برای بازیابی حساب مهمان باید پیش از تعویض مرورگر آن را به گوگل وصل کنید.</p>'}`)
+ screen(`<h2>${room?'پیوستن به گروه':'ورود به پاتوق'}</h2>${linked()?'<p>وارد شده‌اید · '+esc(account.email)+'</p><button onclick="logout()">خروج</button>':'<p>اگر قبلاً عضو شده‌اید، ابتدا در دستگاه قبلی از «حساب من» گوگل را وصل کنید. سپس اینجا با همان گوگل وارد شوید.</p>'+googleButton(false)}<p>${room?'نام و تیک‌های شما برای اعضای گروه قابل مشاهده است.':'برای پیوستن به دوستان لینک دعوت را باز کنید.'}</p>${room||linked()?`<form id="joinForm">نام نمایشی${field('nickname','',18)}<button>${room?'پیوستن':'ساخت گروه جدید'}${linked()?'':' به‌صورت مهمان'}</button></form>`:`<p>برای ساخت گروه جدید با گوگل وارد شوید.</p>`}${linked()?'':'<p class="muted">برای بازیابی حساب مهمان باید پیش از تعویض مرورگر آن را به گوگل وصل کنید.</p>'}`)
  $('joinForm').onsubmit=async e=>{
   e.preventDefault()
   if(busy)return
@@ -139,6 +139,7 @@ async function start(){
 
 setInterval(async()=>{if(online&&!ready||busy||$('modal').open||!s.people[me]||online&&(!db||me==="me"))return;let t=now();if(t!==today){day=today=t;render()}if(online){busy=true;try{let old=JSON.stringify(s);await rpc('read',{});if(JSON.stringify(s)!==old)render()}catch{msg('همگام‌سازی ناموفق بود')}finally{busy=false}}},15000)
 start()
+
 
 
 
