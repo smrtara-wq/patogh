@@ -88,7 +88,7 @@ function render(){
 if(!Object.hasOwn(s.campaigns,id))id=Object.keys(s.campaigns)[0]
 let a=c(),n=slotsFor(day).length,h=hit(me,day),b=best(me),pct=Math.round(100*people().reduce((z,u)=>z+hit(u,day),0)/(people().reduce((z,u)=>z+slotsFor(day,u).length,0)||1))
 document.body.style.cssText='--c:'+a.color+';--p:'+a.color+'12'
-$('app').innerHTML=`<header><nav><div class="row brand"><span class="logo">✓</span>پاتوق</div><div class="row"><button onclick="invite()">＋ دعوت دوستان</button><button class="link" onclick="profile()" title="حساب من">حساب من</button></div></nav></header>
+$('app').innerHTML=`<header><nav><div class="row brand"><span class="logo"><img src="patogh-icon.png" alt=""></span>پاتوق</div><div class="row"><button onclick="invite()">＋ دعوت دوستان</button><button class="link" onclick="profile()" title="حساب من">حساب من</button></div></nav></header>
 <main>${online&&!linked()?'<div class="between panel" style="margin:14px 0;padding:12px"><small>برای حفظ سوابق روی گوشی جدید</small><button class="link" onclick="profile()">اتصال به گوگل</button></div>':''}<div class="between intro"><div><h1>سلام، ${s.people[me]==='من'?'همراه':esc(s.people[me])} 👋</h1><div class="muted">${date(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${online?'گروهی':'نسخهٔ محلی'}</div></div><button onclick="report()">▥　گزارش هفتگی</button></div>
 <div class="tabs">${Object.entries(s.campaigns).filter(([k])=>/^(p|e|c[0-9]+)$/.test(k)).map(([k,v])=>`<button class="${k===id?'active':''}" onclick="chooseCampaign('${k}');render()">${k==='p'?'☾':k==='e'?'⚡':'✦'}　${esc(v.name)}</button>`).join('')}${admin()?'<button class="new" onclick="edit(true)">＋ کمپین جدید</button>':''}</div>
 <div class="grid"><section><div class="hero">${art()}<div><div class="row">پیشرفت من</div><h1>${esc(a.name)}</h1><div class="between">${fa(h)} از ${fa(n)} نوبت <b>${fa(Math.round(h/(n||1)*100))}٪</b></div><div class="bar"><i style="width:${h/(n||1)*100}%"></i></div></div></div>
@@ -235,6 +235,7 @@ async function start(){
 
 setInterval(async()=>{if(online&&!ready||busy||$('modal').open||!s.people[me]||online&&(!db||me==="me"))return;let t=now();if(t!==today){day=today=t;render()}if(online){busy=true;try{let old=JSON.stringify(s);await rpc('read',{});if(JSON.stringify(s)!==old)render()}catch{msg('همگام‌سازی ناموفق بود')}finally{busy=false}}},15000)
 start()
+
 
 
 
