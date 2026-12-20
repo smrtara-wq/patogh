@@ -57,7 +57,7 @@ function calendar(){
 }
 function moveMonth(delta){
  const next=delta<0?monthStart(shift(calendarMonth,-1)):monthStart(shift(calendarMonth,32))
- if(next<=today&&shift(next,30)>=minDay){calendarMonth=next;drawCalendar()}
+ if(next<=monthStart(shift(today,365))&&shift(next,30)>=minDay){calendarMonth=next;drawCalendar()}
 }
 function selectCalendarDay(d){
  day=d;$('modal').close();render()
@@ -67,16 +67,17 @@ function drawCalendar(){
  const start=calendarMonth, offset=(new Date(start+'T12:00Z').getUTCDay()+1)%7
  const dates=[]
  for(let d=start;d===start||persianDay(d)!==1;d=shift(d,1))dates.push(d)
- const html=`<div class="between"><button type="button" onclick="moveMonth(-1)">ماه قبل</button><b>${date(start,{month:'long',year:'numeric'})}</b><button type="button" onclick="moveMonth(1)" ${start===monthStart(today)?'disabled':''}>ماه بعد</button></div>
+ const html=`<div class="between"><button type="button" onclick="moveMonth(-1)">ماه قبل</button><b>${date(start,{month:'long',year:'numeric'})}</b><button type="button" onclick="moveMonth(1)" ${start===monthStart(shift(today,365))?'disabled':''}>ماه بعد</button></div>
  <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0;text-align:center">
  ${['ش','ی','د','س','چ','پ','ج'].map(x=>'<small>'+x+'</small>').join('')}${'<span></span>'.repeat(offset)}
- ${dates.map(d=>`<button type="button" style="padding:4px 0;min-height:44px;${d===day?'outline:2px solid var(--c)':''}" aria-label="${date(d,{day:'numeric',month:'long'})}" ${d>today||d<minDay?'disabled':''} onclick="selectCalendarDay('${d}')">${fa(persianDay(d))}<span style="display:flex;justify-content:center;gap:2px;flex-wrap:wrap">${slotsFor(d).map((_,i)=>`<i style="background:${tickColor(s.marks[mark(me,d,i)])};width:5px;height:5px;border-radius:50%"></i>`).join('')||'–'}</span></button>`).join('')}</div>
+ ${dates.map(d=>`<button type="button" style="padding:4px 0;min-height:44px;${d===day?'outline:2px solid var(--c)':''}" aria-label="${date(d,{day:'numeric',month:'long'})}" ${d>shift(today,365)||d<minDay?'disabled':''} onclick="selectCalendarDay('${d}')">${fa(persianDay(d))}<span style="display:flex;justify-content:center;gap:2px;flex-wrap:wrap">${slotsFor(d).map((_,i)=>`<i style="background:${tickColor(s.marks[mark(me,d,i)])};width:5px;height:5px;border-radius:50%"></i>`).join('')||'–'}</span></button>`).join('')}</div>
  ${id==='p'?'<small style="color:#128354">● اول وقت</small>　<small style="color:#a65305">● غیر اول وقت</small>　<small style="color:#6e58a8">● ثبت قبلی</small>':''}
- <p><small>برای ثبت یا اصلاح، روز را انتخاب کنید.</small></p>`
+ <p><small>روز را انتخاب کنید. روزهای آینده فقط برای مشاهدهٔ برنامه‌اند.</small></p>`
  if($('modal').open)$('modal').close()
  pop('تقویم '+esc(c().name),html)
 }
 function toggleSlot(i){
+ if(day>today)return
  const value=s.marks[mark(me,day,i)]
  if(id!=='p')return change('tick',{id,day,i,on:!value})
  const button=(label,status,color)=>`<button type="button" style="color:${color}" onclick="savePrayer(${i},'${status}')">${label}</button>`
@@ -92,9 +93,9 @@ $('app').innerHTML=`<header><nav><div class="row brand"><span class="logo"><img 
 <main>${online&&!linked()?'<div class="between panel" style="margin:14px 0;padding:12px"><small>برای حفظ سوابق روی گوشی جدید</small><button class="link" onclick="profile()">اتصال به گوگل</button></div>':''}<div class="between intro"><div><h1>سلام، ${s.people[me]==='من'?'همراه':esc(s.people[me])} 👋</h1><div class="muted">${date(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${online?'گروهی':'نسخهٔ محلی'}</div></div><button onclick="report()">▥　گزارش هفتگی</button></div>
 <div class="tabs">${Object.entries(s.campaigns).filter(([k])=>/^(p|e|c[0-9]+)$/.test(k)).map(([k,v])=>`<button class="${k===id?'active':''}" onclick="chooseCampaign('${k}');render()">${k==='p'?'☾':k==='e'?'⚡':'✦'}　${esc(v.name)}</button>`).join('')}${admin()?'<button class="new" onclick="edit(true)">＋ کمپین جدید</button>':''}</div>
 <div class="grid"><section><div class="hero">${art()}<div><div class="row">پیشرفت من</div><h1>${esc(a.name)}</h1><div class="between">${fa(h)} از ${fa(n)} نوبت <b>${fa(Math.round(h/(n||1)*100))}٪</b></div><div class="bar"><i style="width:${h/(n||1)*100}%"></i></div></div></div>
-<div class="panel">${admin()?'<button class="link" onclick="edit(false)">⚙ ویرایش کمپین</button>':''}<div class="between"><h2>برنامهٔ ${day===today?'امروز':date(day,{day:'numeric',month:'long'})}</h2><span class="pill">${!n?'استراحت':h===n?'کامل شد ✓':fa(n-h)+' نوبت مانده'}</span></div>
+<div class="panel">${admin()?'<button class="link" onclick="edit(false)">⚙ ویرایش کمپین</button>':''}<div class="between"><h2>برنامهٔ ${day===today?'امروز':date(day,{day:'numeric',month:'long'})}</h2><span class="pill">${!n?'استراحت':day>today?fa(n)+' نوبت برنامه‌ریزی‌شده':h===n?'کامل شد ✓':fa(n-h)+' نوبت مانده'}</span></div>
 <div class="row"><button class="link" onclick="calendar()">▦ تقویم و ثبت روزهای قبل</button>${id==='e'?'<button class="link" onclick="personalWorkout()">روزهای ورزش من</button>':''}</div><div class="week">${range(today,7).reverse().map(d=>`<button class="${day===d?'active':''}" onclick="chooseDay('${d}');render()">${date(d,{weekday:'short'}).slice(0,1)}<b>${date(d,{day:'numeric'})}</b>${!slotsFor(d).length?'–':full(me,d)?'✓':'·'}</button>`).join('')}</div>
-${n?slotsFor(day).map((v,i)=>`<div class="item"><span class="symbol">${id==='p'?'☼☀◒◑☾'[i]||'✦':'✦'}</span><b class="grow">${esc(v.slice(0,-6))}</b><span class="muted" dir="ltr">${fa(v.slice(-5))}</span><button aria-label="ثبت ${esc(v)}" aria-pressed="${!!s.marks[mark(me,day,i)]}" class="check ${s.marks[mark(me,day,i)]?'done':''}" style="${id==='p'&&s.marks[mark(me,day,i)]?'background:'+tickColor(s.marks[mark(me,day,i)])+';border-color:transparent':''}" onclick="toggleSlot(${i})">${s.marks[mark(me,day,i)]?'✓':''}</button></div>`).join(''):'<p>برای این روز نوبتی برنامه‌ریزی نشده است.</p>'}</div></section>
+${n?slotsFor(day).map((v,i)=>`<div class="item"><span class="symbol">${id==='p'?'☼☀◒◑☾'[i]||'✦':'✦'}</span><b class="grow">${esc(v.slice(0,-6))}</b><span class="muted" dir="ltr">${fa(v.slice(-5))}</span><button aria-label="ثبت ${esc(v)}" aria-pressed="${!!s.marks[mark(me,day,i)]}" class="check ${s.marks[mark(me,day,i)]?'done':''}" style="${id==='p'&&s.marks[mark(me,day,i)]?'background:'+tickColor(s.marks[mark(me,day,i)])+';border-color:transparent':''}" ${day>today?'disabled title="ثبت در روز برنامه فعال می‌شود"':''} onclick="toggleSlot(${i})">${s.marks[mark(me,day,i)]?'✓':''}</button></div>`).join(''):'<p>برای این روز نوبتی برنامه‌ریزی نشده است.</p>'}</div></section>
 <aside><div class="panel"><h2>مسیر من</h2><div class="stats"><div><b>🔥 ${fa(streak(me))}</b>روز پیاپی</div><div><b>🏆 ${fa(b)}</b>بهترین رکورد</div></div><div class="between"><b>نشان‌های کمپین</b>${admin()?'<button class="link" onclick="badge()">＋ افزودن نشان</button>':''}</div><div class="badges">${a.badges.map(([icon,name,t])=>`<div><div class="medal ${b<t?'locked':''}">${esc(icon)}</div>${esc(name)}<br><small>${b>=t?'گرفتی ✓':fa(t)+' روز'}</small></div>`).join('')}</div></div>
 <div class="panel"><div class="between"><h2>اعضای پاتوق · ${fa(people().length)} نفر</h2><span class="pill">${fa(pct)}٪ گروه</span></div><small>${date(day,{day:'numeric',month:'long'})} · نوبت‌های انجام‌شده و استریک فعلی</small>${people().map(u=>`<div class="item"><span class="avatar">${esc(s.people[u][0])}</span><b class="grow">${esc(s.people[u])}</b>${fa(hit(u,day))} از ${fa(slotsFor(day,u).length)} <small>🔥 ${fa(streak(u))}</small></div>`).join('')}</div></aside></div><footer class="muted">زمان‌ها به وقت تهران · با تکمیل همهٔ نوبت‌ها یک روز به استریک اضافه می‌شود.</footer></main>`}
 function pop(title,html,save){$('modal').innerHTML=`<div class="between"><h2>${title}</h2><button type="button" onclick="$('modal').close()">×</button></div><form id="form">${html}${save?'<button class="primary">ذخیره</button>':''}<p id="error" role="alert"></p></form>`;$('form').onsubmit=e=>{e.preventDefault();save?.()};$('modal').showModal()}
@@ -235,6 +236,7 @@ async function start(){
 
 setInterval(async()=>{if(online&&!ready||busy||$('modal').open||!s.people[me]||online&&(!db||me==="me"))return;let t=now();if(t!==today){day=today=t;render()}if(online){busy=true;try{let old=JSON.stringify(s);await rpc('read',{});if(JSON.stringify(s)!==old)render()}catch{msg('همگام‌سازی ناموفق بود')}finally{busy=false}}},15000)
 start()
+
 
 
 
