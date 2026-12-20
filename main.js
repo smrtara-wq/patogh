@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;')
 let today=now(),day=today,id='p',me='me',db,room=location.hash.slice(1)||localStorage.room,online=!!URL_DB,busy=false,timer
 const colors=['#7051cc','#158575','#306cc4','#ba476f','#bf601f','#445067']
 let s=JSON.parse((online?null:localStorage.ham1)||'null')||{owner:me,people:{me:'من'},marks:{},campaigns:{p:{name:'نماز روزانه',color:colors[0],slots:['صبح 05:00','ظهر 12:15','عصر 15:30','مغرب 17:30','عشا 19:30'],badges:[['🌱','اولین قدم',1],['🌙','هفت شب',7],['🕌','یک ماه',30]]},e:{name:'ورزش',color:colors[1],slots:['تمرین 18:00'],badges:[['👟','شروع',1],['💪','پرانرژی',5],['🏆','قهرمان',21]]}}}
-const people=()=>Object.keys(s.people),admin=()=>me===s.owner,c=()=>s.campaigns[id],mark=(u,d,i)=>[id,u,d,i].join('/'),hit=(u,d)=>slotsFor(d,u).filter((_,i)=>completed(s.marks[mark(u,d,i)])).length,full=(u,d)=>slotsFor(d,u).length>0&&hit(u,d)===slotsFor(d,u).length,range=(d,n)=>Array.from({length:n},(_,i)=>shift(d,i+1-n))
+const people=()=>Object.keys(s.people).filter(u=>isEnrolled(id,u)),admin=()=>me===s.owner,c=()=>s.campaigns[id],mark=(u,d,i)=>[id,u,d,i].join('/'),hit=(u,d)=>slotsFor(d,u).filter((_,i)=>completed(s.marks[mark(u,d,i)])).length,full=(u,d)=>slotsFor(d,u).length>0&&hit(u,d)===slotsFor(d,u).length,range=(d,n)=>Array.from({length:n},(_,i)=>shift(d,i+1-n))
 function scheduleFor(d,a=c()){
  const entry=Object.entries(a.schedules||{}).filter(([from])=>from<=d).sort(([a],[b])=>b.localeCompare(a))[0]
  return entry?.[1]||{slots:a.slots,days:[0,1,2,3,4,5,6]}
@@ -31,7 +31,7 @@ function best(u){
  return b
 }
 function art(){return `<svg class="art" viewBox="0 0 320 200" preserveAspectRatio="xMinYMax meet"><g fill="#fff3bf">${[35,96,200,248,149,65,270].map((x,i)=>`<path transform="translate(${x} ${18+i*37%78})" d="M0 -5L1 -1L5 0L1 1L0 5L-1 1L-5 0L-1 -1Z"/>`).join('')}${id==='p'?'<path d="M159 17a27 27 0 1 0 29 39 24 24 0 0 1-29-39"/>':'<circle cx="115" cy="61" r="33"/>'}</g><path fill="#ffffff25" d="M0 106Q60 54 160 130T320 151V200H0"/><path fill="#21184b55" d="M0 126L82 84L155 148L209 108L320 200H0"/>${id==='p'?`<g fill="#251953"><path d="M58 193V137H63Q50 112 104 85L107 72L110 85Q164 112 151 137H156V194Z"/>${[30,182].map(x=>`<path transform="translate(${x} 0)" d="M-8 185V93L-13 86H-7V72L0 46L7 72V86H13L8 93V185Z"/>`).join('')}${[73,101,129].map(x=>`<path fill="#ffd891" d="M${x} 173v-17q6-16 12 0v17Z"/>`).join('')}</g>`:''}<path fill="#201646" opacity=".8" d="M0 159Q115 207 200 157Q236 143 320 200H0"/></svg>`}
-function chooseCampaign(k){id=k;home=false;day=today}
+function chooseCampaign(k){if(!isEnrolled(k)&&!admin())return;id=k;home=false;catalog=false;day=today}
 function chooseDay(k){day=k}
 function quickDates(){
  return range(shift(day,4),7).map(d=>{
@@ -90,8 +90,48 @@ function responseMode(campaign=c(), key=id){
 function completed(value){
  return value&&value!=='no'
 }
-let home=true
-function openHome(){home=true;day=today;render()}
+let home=true,catalog=false
+const activeCampaigns=()=>Object.entries(s.campaigns).filter(([k,a])=>/^(p|e|c[0-9]+)$/.test(k)&&!a.archivedAt)
+function isEnrolled(k,u=me){
+ if(!Object.hasOwn(s.campaignMembership||{},u))return true
+ return s.campaignMembership[u][k]===true
+}
+function managerName(){return s.people[s.owner]||'مدیر گروه'}
+function openCatalog(){home=true;catalog=true;day=today;render()}
+function campaignCatalog(){
+ const cards=activeCampaigns().map(([k,a])=>{
+  const joined=isEnrolled(k)
+  return `<section class="panel home-card" style="--c:${a.color};--p:${a.color}12"><div class="between"><h2>${esc(a.name)}</h2>${joined?'<span class="pill">عضو هستی</span>':''}</div>
+   <p class="muted">مدیر کمپین · ${esc(managerName())}</p>
+   <div class="row campaign-actions">${joined||admin()?`<button class="link" onclick="chooseCampaign('${k}');render()">${joined?'باز کردن':'تنظیمات کمپین'}</button>`:''}
+   ${joined?`<button class="link" onclick="leaveCampaign('${k}')">خروج از کمپین</button>`:`<button class="primary" onclick="change('campaign_join',{id:'${k}'})">عضویت در کمپین</button>`}</div></section>`
+ }).join('')
+ return `<h2 style="margin-bottom:12px">انتخاب کمپین</h2>${cards?`<div class="home-grid">${cards}</div>`:'<div class="panel">هنوز کمپین فعالی وجود ندارد.</div>'}`
+}
+function leaveCampaign(k){
+ const a=s.campaigns[k]
+ if(!a||!isEnrolled(k))return
+ pop('خروج از کمپین',`<p>از «${esc(a.name)}» خارج می‌شوی. ثبت‌های قبلی‌ات حفظ می‌شوند و می‌توانی دوباره عضو شوی.</p><button type="button" class="primary" onclick="change('campaign_leave',{id:'${k}'})">خروج از کمپین</button>`)
+}
+function confirmCampaignDeletion(k){
+ const a=s.campaigns[k]
+ if(!admin()||!a||a.archivedAt)return
+ pop('تأیید حذف کمپین',`<p>«${esc(a.name)}» از فهرست همهٔ اعضا حذف می‌شود. برای تأیید دوباره، نام کمپین را وارد کنید.</p><label>نام کمپین<input id="campaignConfirm" required autocomplete="off"></label>`,()=>{
+  if(val('campaignConfirm')!==a.name)return msg('نام واردشده با نام کمپین یکی نیست.')
+  change('campaign_delete',{id:k,confirm:a.name})
+ })
+}
+function requestCampaignDeletion(k){
+ $('modal').close()
+ confirmCampaignDeletion(k)
+}
+function updateLocalMembership(k,join){
+ s.campaignMembership||={}
+ s.campaignMembership[me]||=Object.fromEntries(activeCampaigns().map(([key])=>[key,true]))
+ s.campaignMembership[me][k]=join
+}
+
+function openHome(){home=true;catalog=false;day=today;render()}
 function runResponse(campaign,d,action,index,status){
  id=campaign
  day=d
@@ -101,20 +141,21 @@ function runResponse(campaign,d,action,index,status){
 }
 function homeView(){
  const selected=id, selectedDay=day
- const cards=Object.entries(s.campaigns).filter(([k])=>/^(p|e|c[0-9]+)$/.test(k)).map(([k,a])=>{
+ const cards=activeCampaigns().filter(([k])=>isEnrolled(k)).map(([k,a])=>{
   id=k;day=today
   const slots=slotsFor(today)
   return `<section class="panel home-card" style="--c:${a.color};--p:${a.color}12"><div class="between"><h2><button class="link home-title" onclick="chooseCampaign('${k}');render()">${esc(a.name)}</button></h2><span class="pill">${slots.length?fa(hit(me,today))+' از '+fa(slots.length):'استراحت'}</span></div>
+  <p class="muted">مدیر کمپین · ${esc(managerName())}</p>
   ${slots.map((v,i)=>`<div class="item"><div class="grow"><b>${esc(v.slice(0,-6))}</b><small style="display:block" dir="ltr">${fa(v.slice(-5))}</small></div><div class="row home-actions">${responseButtons(i,v)}</div></div>`).join('')}</section>`
  }).join('')
  id=selected;day=selectedDay
- return `<div class="home-grid">${cards}</div>`
+ return cards?`<div class="home-grid">${cards}</div>`:`<div class="panel"><p>هنوز عضو کمپینی نیستی.</p><button class="primary" onclick="openCatalog()">انتخاب کمپین</button></div>`
 }
 
 function responseButtons(i,v){
  const run=(action,status)=>`runResponse('${id}','${day}','${action}',${i}${status?",'"+status+"'":""})`
  const value=s.marks[mark(me,day,i)],mode=responseMode()
- const disabled=day>today?'disabled':''
+ const disabled=day>today||!isEnrolled(id)?'disabled':''
  if(mode==='prayer'||mode==='yesno'){
   const choices=mode==='prayer'?[['early','اول وقت'],['late','غیر اول وقت']]:[['yes','بله'],['no','خیر']]
   return choices.map(([status,label])=>`<button type="button" ${disabled} class="${value===status?'done':''}" style="${value===status?'background:'+tickColor(value):''}" aria-pressed="${value===status}" onclick="${run('answer',status)}">${label}</button>`).join('')
@@ -126,11 +167,11 @@ function responseButtons(i,v){
  return `<button type="button" aria-label="ثبت ${esc(v)}" ${disabled} aria-pressed="${!!value}" class="check ${value?'done':''}" onclick="${run('tick')}">${value?'✓':''}</button>`
 }
 function chooseAnswer(i,status){
- if(day>today)return
+ if(day>today||!isEnrolled(id))return
  change('tick',{id,day,i,status,on:s.marks[mark(me,day,i)]!==status})
 }
 function editAnswer(i){
- if(day>today)return
+ if(day>today||!isEnrolled(id))return
  const options=c().responseChoices||[]
  const stored=s.marks[mark(me,day,i)]
  const selected=Array.isArray(stored)?stored:[]
@@ -143,18 +184,20 @@ function editAnswer(i){
 }
 
 function toggleSlot(i){
- if(day>today)return
+ if(day>today||!isEnrolled(id))return
  change('tick',{id,day,i,on:!s.marks[mark(me,day,i)]})
 }
 function render(){
-if(!Object.hasOwn(s.campaigns,id))id=Object.keys(s.campaigns)[0]
-let a=c(),n=slotsFor(day).length,h=hit(me,day),b=best(me),pct=Math.round(100*people().reduce((z,u)=>z+hit(u,day),0)/(people().reduce((z,u)=>z+slotsFor(day,u).length,0)||1))
+const available=activeCampaigns()
+if(!available.some(([k])=>k===id)){id=available[0]?.[0];home=true}
+if(!home&&!isEnrolled(id)&&!admin())home=true
+let a=c()||{color:colors[0]},n=home?0:slotsFor(day).length,h=home?0:hit(me,day),b=home?0:best(me),pct=home?0:Math.round(100*people().reduce((z,u)=>z+hit(u,day),0)/(people().reduce((z,u)=>z+slotsFor(day,u).length,0)||1))
 document.body.style.cssText='--c:'+a.color+';--p:'+a.color+'12'
 $('app').innerHTML=`<header><nav><div class="row brand"><span class="logo"><img src="patogh-icon.png" alt=""></span>پاتوق</div><div class="row"><button onclick="invite()">＋ دعوت دوستان</button><button class="link" onclick="profile()" title="حساب من">حساب من</button></div></nav></header>
 <main>${online&&!linked()?'<div class="between panel" style="margin:14px 0;padding:12px"><small>برای حفظ سوابق روی گوشی جدید</small><button class="link" onclick="profile()">اتصال به گوگل</button></div>':''}<div class="between intro"><div><h1>سلام، ${s.people[me]==='من'?'همراه':esc(s.people[me])} 👋</h1><div class="muted">${date(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${online?'گروهی':'نسخهٔ محلی'}</div></div>${home?'':'<button onclick="report()">▥　گزارش هفتگی</button>'}</div>
-<div class="tabs"><button class="${home?'active':''}" onclick="openHome()">خانه</button>${Object.entries(s.campaigns).filter(([k])=>/^(p|e|c[0-9]+)$/.test(k)).map(([k,v])=>`<button class="${!home&&k===id?'active':''}" onclick="chooseCampaign('${k}');render()">${k==='p'?'☾':k==='e'?'⚡':'✦'}　${esc(v.name)}</button>`).join('')}${admin()?'<button class="new" onclick="edit(true)">＋ کمپین جدید</button>':''}</div>
-${home?homeView():`<div class="grid"><section><div class="hero">${art()}<div><div class="row">پیشرفت من</div><h1>${esc(a.name)}</h1><div class="between">${fa(h)} از ${fa(n)} نوبت <b>${fa(Math.round(h/(n||1)*100))}٪</b></div><div class="bar"><i style="width:${h/(n||1)*100}%"></i></div></div></div>
-<div class="panel">${admin()?'<button class="link" onclick="edit(false)">⚙ ویرایش کمپین</button>':''}<div class="between"><h2>برنامهٔ ${day===today?'امروز':date(day,{day:'numeric',month:'long'})}</h2><span class="pill">${!n?'استراحت':day>today?fa(n)+' نوبت برنامه‌ریزی‌شده':h===n?'کامل شد ✓':fa(n-h)+' نوبت مانده'}</span></div>
+<div class="tabs"><button class="${home&&!catalog?'active':''}" onclick="openHome()">خانه</button><button class="${home&&catalog?'active':''}" onclick="openCatalog()">کمپین‌ها</button>${available.filter(([k])=>isEnrolled(k)).map(([k,v])=>`<button class="${!home&&k===id?'active':''}" onclick="chooseCampaign('${k}');render()">${k==='p'?'☾':k==='e'?'⚡':'✦'}　${esc(v.name)}</button>`).join('')}${admin()?'<button class="new" onclick="edit(true)">＋ کمپین جدید</button>':''}</div>
+${home?(catalog?campaignCatalog():homeView()):`<div class="grid"><section><div class="hero">${art()}<div><div class="row">پیشرفت من</div><h1>${esc(a.name)}</h1><div>مدیر کمپین · ${esc(managerName())}</div><div class="between">${fa(h)} از ${fa(n)} نوبت <b>${fa(Math.round(h/(n||1)*100))}٪</b></div><div class="bar"><i style="width:${h/(n||1)*100}%"></i></div></div></div>
+<div class="panel"><div class="row campaign-actions">${admin()?'<button class="link" onclick="edit(false)">⚙ ویرایش کمپین</button>':''}${isEnrolled(id)?`<button class="link" onclick="leaveCampaign('${id}')">خروج از کمپین</button>`:`<button class="link" onclick="change('campaign_join',{id})">عضویت در کمپین</button>`}</div><div class="between"><h2>برنامهٔ ${day===today?'امروز':date(day,{day:'numeric',month:'long'})}</h2><span class="pill">${!n?'استراحت':day>today?fa(n)+' نوبت برنامه‌ریزی‌شده':h===n?'کامل شد ✓':fa(n-h)+' نوبت مانده'}</span></div>
 <div class="row"><button class="link" onclick="calendar()">▦ تقویم و ثبت روزهای قبل</button>${id==='e'?'<button class="link" onclick="personalWorkout()">روزهای ورزش من</button>':''}</div><div class="week">${quickDates()}</div>
 ${n?slotsFor(day).map((v,i)=>`<div class="item"><span class="symbol">${id==='p'?'☼☀◒◑☾'[i]||'✦':'✦'}</span><b class="grow">${esc(v.slice(0,-6))}</b><span class="muted" dir="ltr">${fa(v.slice(-5))}</span><div class="row" style="flex-wrap:wrap;justify-content:end">${responseButtons(i,v)}</div></div>`).join(''):'<p>برای این روز نوبتی برنامه‌ریزی نشده است.</p>'}</div></section>
 <aside><div class="panel"><h2>مسیر من</h2><div class="stats"><div><b>🔥 ${fa(streak(me))}</b>روز پیاپی</div><div><b>🏆 ${fa(b)}</b>بهترین رکورد</div></div><div class="between"><b>نشان‌های کمپین</b>${admin()?'<button class="link" onclick="badge()">＋ افزودن نشان</button>':''}</div><div class="badges">${badgeCards(b)}</div></div>
@@ -168,7 +211,7 @@ function edit(fresh){
  const a=fresh?{name:'',slots:['نوبت ۱ 08:00'],color:colors[2],badges:[['⭐','اولین روز',1]]}:c()
  const tomorrow=shift(today,1), schedule=scheduleFor(tomorrow,a)
  const weekdays=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه']
- pop(fresh?'کمپین جدید':'تنظیمات کمپین',`نام کمپین${field('title',a.name)}رنگ<input type="color" id="color" value="${a.color}"><b>روزهای فعال</b><div style="display:flex;flex-wrap:wrap;gap:8px">${[6,0,1,2,3,4,5].map(i=>`<label><input style="width:auto;margin:4px" type="checkbox" name="weekday" value="${i}" ${schedule.days.includes(i)?'checked':''}>${weekdays[i]}</label>`).join('')}</div><label>نوع پاسخ<select id="responseMode">${[['check','تیک ساده'],['yesno','بله / خیر'],['prayer','اول وقت / غیر اول وقت'],['single','گزینه‌های دلخواه · انتخاب یک گزینه'],['multi','گزینه‌های دلخواه · انتخاب چند گزینه']].map(([value,label])=>`<option value="${value}" ${responseMode(a,k)===value?'selected':''}>${label}</option>`).join('')}</select></label><label id="choiceFields" hidden>هر گزینه در یک خط<textarea id="responseChoices" maxlength="260" style="height:90px">${esc((a.responseChoices||[]).join('\n'))}</textarea></label><p>${fresh?'نام و ساعت نوبت‌ها را وارد کنید.':'تغییر نوبت‌ها و روزهای فعال از فردا اعمال می‌شود.'}</p><div id="slots"></div><button type="button" id="addSlot">＋ افزودن نوبت</button>`,()=>{
+ pop(fresh?'کمپین جدید':'تنظیمات کمپین',`نام کمپین${field('title',a.name)}رنگ<input type="color" id="color" value="${a.color}"><b>روزهای فعال</b><div style="display:flex;flex-wrap:wrap;gap:8px">${[6,0,1,2,3,4,5].map(i=>`<label><input style="width:auto;margin:4px" type="checkbox" name="weekday" value="${i}" ${schedule.days.includes(i)?'checked':''}>${weekdays[i]}</label>`).join('')}</div><label>نوع پاسخ<select id="responseMode">${[['check','تیک ساده'],['yesno','بله / خیر'],['prayer','اول وقت / غیر اول وقت'],['single','گزینه‌های دلخواه · انتخاب یک گزینه'],['multi','گزینه‌های دلخواه · انتخاب چند گزینه']].map(([value,label])=>`<option value="${value}" ${responseMode(a,k)===value?'selected':''}>${label}</option>`).join('')}</select></label><label id="choiceFields" hidden>هر گزینه در یک خط<textarea id="responseChoices" maxlength="260" style="height:90px">${esc((a.responseChoices||[]).join('\n'))}</textarea></label><p>${fresh?'نام و ساعت نوبت‌ها را وارد کنید.':'تغییر نوبت‌ها و روزهای فعال از فردا اعمال می‌شود.'}</p><div id="slots"></div><button type="button" id="addSlot">＋ افزودن نوبت</button>${fresh?'':`<p><button type="button" class="delete-campaign" onclick="requestCampaignDeletion('${k}')">حذف کمپین</button></p>`}`,()=>{
   const slots=Array.from($('slots').children,el=>el.children[0].value.trim()+' '+el.children[1].value)
   const days=Array.from($('form').querySelectorAll('[name=weekday]:checked'),el=>+el.value)
   if(!slots.length||!days.length)return msg('حداقل یک نوبت و یک روز فعال انتخاب کنید.')
@@ -305,9 +348,10 @@ function invite(){if(!online)return pop('دعوت دوستان','<p>این نس�
 async function rpc(op,p){let {data,error}=await db.rpc('hamrah',{r:room,op,p});if(error)throw error;s=data}
 async function change(op,p){
 if(busy)return;busy=true
-try{if(online)await rpc(op,p);else{if(op==='workout'){s.workoutDays||={};s.workoutDays[me]||={};s.workoutDays[me][shift(today,1)]=p.days}if(op==='name')s.people[me]=p.name;if(op==='save')s.campaigns[p.id]=p.a;if(op==='tick'){let k=mark(me,p.day,p.i);if(p.on)s.marks[k]=p.answers||p.status||true;else delete s.marks[k]}localStorage.ham1=JSON.stringify(s)}
-if(op==='save'){id=p.id;home=false}
-if(op==='join'){ready=true;localStorage.room=room;history.replaceState(null,'',location.pathname)}
+try{if(online)await rpc(op,p);else{if(op==='workout'){s.workoutDays||={};s.workoutDays[me]||={};s.workoutDays[me][shift(today,1)]=p.days}if(op==='campaign_join'||op==='campaign_leave')updateLocalMembership(p.id,op==='campaign_join');if(op==='campaign_delete')s.campaigns[p.id].archivedAt=new Date().toISOString();if(op==='name')s.people[me]=p.name;if(op==='save')s.campaigns[p.id]=p.a;if(op==='tick'){let k=mark(me,p.day,p.i);if(p.on)s.marks[k]=p.answers||p.status||true;else delete s.marks[k]}localStorage.ham1=JSON.stringify(s)}
+if(op==='save'){id=p.id;home=false;catalog=false}
+if(['campaign_leave','campaign_delete','campaign_join'].includes(op)){home=true;catalog=true;day=today}
+if(op==='join'){home=true;catalog=true;ready=true;localStorage.room=room;history.replaceState(null,'',location.pathname)}
 $('modal').close();render()
 }catch(e){msg('ذخیره نشد. اتصال، ظرفیت گروه و تنظیمات را بررسی کنید.')}finally{busy=false}}
 let account,ready=false
@@ -341,7 +385,7 @@ function screen(html){
  $('app').innerHTML='<main style="max-width:510px;margin:9vh auto"><section class="panel"><h1>پاتوق</h1>'+html+'</section></main>'
 }
 function enter(){
- localStorage.room=room;history.replaceState(null,'',location.pathname);ready=true;render()
+ localStorage.room=room;history.replaceState(null,'',location.pathname);ready=true;if(!activeCampaigns().some(([k])=>isEnrolled(k)))catalog=true;render()
 }
 async function openRoom(k){
  room=k
