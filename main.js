@@ -157,7 +157,7 @@ ${home?homeView():`<div class="grid"><section><div class="hero">${art()}<div><di
 <div class="panel">${admin()?'<button class="link" onclick="edit(false)">⚙ ویرایش کمپین</button>':''}<div class="between"><h2>برنامهٔ ${day===today?'امروز':date(day,{day:'numeric',month:'long'})}</h2><span class="pill">${!n?'استراحت':day>today?fa(n)+' نوبت برنامه‌ریزی‌شده':h===n?'کامل شد ✓':fa(n-h)+' نوبت مانده'}</span></div>
 <div class="row"><button class="link" onclick="calendar()">▦ تقویم و ثبت روزهای قبل</button>${id==='e'?'<button class="link" onclick="personalWorkout()">روزهای ورزش من</button>':''}</div><div class="week">${quickDates()}</div>
 ${n?slotsFor(day).map((v,i)=>`<div class="item"><span class="symbol">${id==='p'?'☼☀◒◑☾'[i]||'✦':'✦'}</span><b class="grow">${esc(v.slice(0,-6))}</b><span class="muted" dir="ltr">${fa(v.slice(-5))}</span><div class="row" style="flex-wrap:wrap;justify-content:end">${responseButtons(i,v)}</div></div>`).join(''):'<p>برای این روز نوبتی برنامه‌ریزی نشده است.</p>'}</div></section>
-<aside><div class="panel"><h2>مسیر من</h2><div class="stats"><div><b>🔥 ${fa(streak(me))}</b>روز پیاپی</div><div><b>🏆 ${fa(b)}</b>بهترین رکورد</div></div><div class="between"><b>نشان‌های کمپین</b>${admin()?'<button class="link" onclick="badge()">＋ افزودن نشان</button>':''}</div><div class="badges">${a.badges.map(([icon,name,t])=>`<div><div class="medal ${b<t?'locked':''}">${medalContent(icon)}</div>${esc(name)}<br><small>${b>=t?'گرفتی ✓':fa(t)+' روز'}</small></div>`).join('')}</div></div>
+<aside><div class="panel"><h2>مسیر من</h2><div class="stats"><div><b>🔥 ${fa(streak(me))}</b>روز پیاپی</div><div><b>🏆 ${fa(b)}</b>بهترین رکورد</div></div><div class="between"><b>نشان‌های کمپین</b>${admin()?'<button class="link" onclick="badge()">＋ افزودن نشان</button>':''}</div><div class="badges">${badgeCards(b)}</div></div>
 <div class="panel"><div class="between"><h2>اعضای پاتوق · ${fa(people().length)} نفر</h2><span class="pill">${fa(pct)}٪ گروه</span></div><small>${date(day,{day:'numeric',month:'long'})} · نوبت‌های انجام‌شده و استریک فعلی</small>${people().map(u=>`<div class="item"><span class="avatar">${esc(s.people[u][0])}</span><b class="grow">${esc(s.people[u])}</b>${fa(hit(u,day))} از ${fa(slotsFor(day,u).length)} <small>🔥 ${fa(streak(u))}</small></div>`).join('')}</div></aside></div><footer class="muted">زمان‌ها به وقت تهران · با تکمیل همهٔ نوبت‌ها یک روز به استریک اضافه می‌شود.</footer>`}</main>`}
 function pop(title,html,save){$('modal').innerHTML=`<div class="between"><h2>${title}</h2><button type="button" onclick="$('modal').close()">×</button></div><form id="form">${html}${save?'<button class="primary">ذخیره</button>':''}<p id="error" role="alert"></p></form>`;$('form').onsubmit=e=>{e.preventDefault();save?.()};$('modal').showModal()}
 function msg(v){if($('modal').open){$('error').textContent=v;return}$('toast').hidden=false;$('toast').textContent=v;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,4000)}
@@ -195,6 +195,59 @@ function edit(fresh){
  $('addSlot').onclick=()=>addSlot('نوبت جدید 08:00')
 }
 
+const prayerOptions=[['early','اول وقت'],['late','غیر اول وقت']]
+const yesNoOptions=[['yes','بله'],['no','خیر']]
+function badgeOptions(){
+ const mode=responseMode()
+ if(mode==='prayer')return prayerOptions
+ if(mode==='yesno')return yesNoOptions
+ if(mode==='single'||mode==='multi')return (c().responseChoices||[]).map(label=>[label,label])
+ return []
+}
+function slotName(slot){return slot.slice(0,-6)}
+function indicesForBadge(d,rule){
+ const slots=slotsFor(d,me)
+ if(!rule.slot)return slots.map((_,i)=>i)
+ return slots.flatMap((v,i)=>slotName(v)===rule.slot?[i]:[])
+}
+function countsForBadge(d,rule){
+ return indicesForBadge(d,rule).filter(i=>{
+  const value=s.marks[mark(me,d,i)]
+  if(rule.option===null)return completed(value)
+  if(Array.isArray(value))return rule.custom&&value.includes(rule.option)
+  return !rule.custom&&value===rule.option
+ }).length
+}
+function badgeProgress(rule,record){
+ if(!rule||rule.metric==='complete')return record
+ const prefix=id+'/'+me+'/'
+ const playedDays=[...new Set(Object.keys(s.marks).filter(k=>k.startsWith(prefix)).map(k=>k.split('/')[2]))].filter(d=>d<=today).sort()
+ if(rule.metric==='total')return playedDays.reduce((sum,d)=>sum+countsForBadge(d,rule),0)
+ if(rule.metric==='totalDays')return playedDays.filter(d=>countsForBadge(d,rule)>0).length
+ let run=0,best=0,previous
+ for(const d of playedDays){
+  if(!countsForBadge(d,rule))continue
+  let consecutive=!!previous
+  if(previous)for(let next=shift(previous,1);next<d;next=shift(next,1)){
+   if(indicesForBadge(next,rule).length){consecutive=false;break}
+  }
+  run=consecutive?run+1:1
+  best=Math.max(best,run)
+  previous=d
+ }
+ return best
+}
+function badgeCards(record){
+ return c().badges.map(([icon,name,target,rule])=>{
+  const progress=badgeProgress(rule,record),earned=progress>=target
+  const option=rule?.optionLabel?esc(rule.optionLabel):'',slot=rule?.slot?esc(rule.slot):''
+  const detail=[slot,option].filter(Boolean).join(' · ')
+  const unit=rule?.metric==='total'?'ثبت':rule?.metric==='totalDays'?'روز':rule?.metric==='streak'?'روز پیاپی':'روز کامل پیاپی'
+  const hint=detail?`<small>${detail}</small><br>`:''
+  return `<div><div class="medal ${earned?'':'locked'}">${medalContent(icon)}</div>${esc(name)}<br>${hint}<small>${earned?'گرفتی ✓ · ':''}${fa(progress)} از ${fa(target)} ${unit}</small></div>`
+ }).join('')
+}
+
 const badgeImagePattern=/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/
 function medalContent(icon){
  return badgeImagePattern.test(icon)?`<img class="medal-image" src="${icon}" alt="">`:esc(icon)
@@ -216,20 +269,32 @@ async function encodeBadgeImage(file){
 }
 function badge(){
  let saving=false
- pop('نشان جدید',`<label>تصویر نشان<input id="badgeImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><label>نماد جایگزین${field('icon','🎖️',8)}</label><label>نام نشان${field('label','',16)}</label><label>روزهای پیاپی لازم<input id="limit" type="number" min="1" max="3650" required value="7"></label>`,async()=>{
+ const options=badgeOptions()
+ const slots=[...new Set([...scheduleFor(today).slots,...scheduleFor(shift(today,1)).slots].map(slotName))]
+ const choices=`<label>نوبت<select id="badgeSlot"><option value="">همهٔ نوبت‌ها</option>${slots.map((name,i)=>`<option value="${i}">${esc(name)}</option>`).join('')}</select></label>
+ <label>پاسخ<select id="badgeOption"><option value="">هر پاسخ انجام‌شده</option>${options.map(([,label],i)=>`<option value="${i}">${esc(label)}</option>`).join('')}</select></label>`
+ pop('نشان جدید',`<label>تصویر نشان<input id="badgeImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><label>نماد جایگزین${field('icon','🎖️',8)}</label><label>نام نشان${field('label','',16)}</label>
+ <label>نوع شرط<select id="badgeMetric"><option value="complete">روزهای کامل پیاپی</option><option value="streak">روزهای پیاپی با این پاسخ یا نوبت</option><option value="total">مجموع ثبت‌ها</option><option value="totalDays">مجموع روزها، بدون شرط پیاپی</option></select></label>
+ <div id="badgeFilters" hidden>${choices}</div><label>حد نصاب<input id="limit" type="number" min="1" max="3650" required value="7"></label>`,async()=>{
   if(saving||busy)return
   const original=$('form'),file=$('badgeImage').files[0],label=val('label'),limit=+val('limit'),k=id,campaign=c()
+  const metric=val('badgeMetric'), slotIndex=val('badgeSlot'), optionIndex=val('badgeOption')
+  const mode=responseMode(), selected=optionIndex===''?null:options[Number(optionIndex)]
+  const rule={metric,slot:metric==='complete'||slotIndex===''?null:slots[Number(slotIndex)],
+   option:metric==='complete'?null:selected?.[0]??null,optionLabel:metric==='complete'?null:selected?.[1]??null,
+   custom:mode==='single'||mode==='multi'}
   saving=true
   try{
    const icon=file?await encodeBadgeImage(file):val('icon')
    if($('form')!==original||!$('modal').open)return
-   const payload={id:k,a:{...campaign,badges:[...campaign.badges,[icon,label,limit]]}}
+   const payload={id:k,a:{...campaign,badges:[...campaign.badges,[icon,label,limit,rule]]}}
    if(new TextEncoder().encode(JSON.stringify(payload)).length>47500)
     return msg('فضای تصاویر این کمپین پر شده است. می‌توانید نشان را با نماد ذخیره کنید.')
    await change('save',payload)
   }catch(error){if($('modal').open&&$('form')===original)msg(error instanceof Error?error.message:'تصویر باز نشد.')}
   finally{saving=false}
  })
+ $('badgeMetric').onchange=()=>{$('badgeFilters').hidden=val('badgeMetric')==='complete'}
 }
 
 async function copyText(){let t=$('text');t.select();try{await navigator.clipboard.writeText(t.value);msg('کپی شد')}catch{msg(document.execCommand('copy')?'کپی شد':'متن را دستی کپی کنید')}}
@@ -339,6 +404,7 @@ async function start(){
 
 setInterval(async()=>{if(online&&!ready||busy||$('modal').open||!s.people[me]||online&&(!db||me==="me"))return;let t=now();if(t!==today){day=today=t;render()}if(online){busy=true;try{let old=JSON.stringify(s);await rpc('read',{});if(JSON.stringify(s)!==old)render()}catch{msg('همگام‌سازی ناموفق بود')}finally{busy=false}}},15000)
 start()
+
 
 
 
