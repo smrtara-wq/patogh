@@ -33,6 +33,14 @@ function best(u){
 function art(){return `<svg class="art" viewBox="0 0 320 200" preserveAspectRatio="xMinYMax meet"><g fill="#fff3bf">${[35,96,200,248,149,65,270].map((x,i)=>`<path transform="translate(${x} ${18+i*37%78})" d="M0 -5L1 -1L5 0L1 1L0 5L-1 1L-5 0L-1 -1Z"/>`).join('')}${id==='p'?'<path d="M159 17a27 27 0 1 0 29 39 24 24 0 0 1-29-39"/>':'<circle cx="115" cy="61" r="33"/>'}</g><path fill="#ffffff25" d="M0 106Q60 54 160 130T320 151V200H0"/><path fill="#21184b55" d="M0 126L82 84L155 148L209 108L320 200H0"/>${id==='p'?`<g fill="#251953"><path d="M58 193V137H63Q50 112 104 85L107 72L110 85Q164 112 151 137H156V194Z"/>${[30,182].map(x=>`<path transform="translate(${x} 0)" d="M-8 185V93L-13 86H-7V72L0 46L7 72V86H13L8 93V185Z"/>`).join('')}${[73,101,129].map(x=>`<path fill="#ffd891" d="M${x} 173v-17q6-16 12 0v17Z"/>`).join('')}</g>`:''}<path fill="#201646" opacity=".8" d="M0 159Q115 207 200 157Q236 143 320 200H0"/></svg>`}
 function chooseCampaign(k){id=k;home=false;day=today}
 function chooseDay(k){day=k}
+function quickDates(){
+ return range(shift(day,4),7).map(d=>{
+  const label=d===today?'امروز':d===shift(today,1)?'فردا':date(d,{weekday:'short'}).slice(0,1)
+  const title=date(d,{weekday:'long',day:'numeric',month:'long'})
+  return `<button class="${day===d?'active':''}" aria-label="${title}" aria-pressed="${day===d}" onclick="chooseDay('${d}');render()">${label}<b>${date(d,{day:'numeric'})}</b>${!slotsFor(d).length?'–':full(me,d)?'✓':'·'}</button>`
+ }).join('')
+}
+
 const defaultWorkoutDays=[6,2,4]
 const minDay='2020-01-01'
 function workoutDays(d,u){
@@ -147,9 +155,9 @@ $('app').innerHTML=`<header><nav><div class="row brand"><span class="logo"><img 
 <div class="tabs"><button class="${home?'active':''}" onclick="openHome()">خانه</button>${Object.entries(s.campaigns).filter(([k])=>/^(p|e|c[0-9]+)$/.test(k)).map(([k,v])=>`<button class="${!home&&k===id?'active':''}" onclick="chooseCampaign('${k}');render()">${k==='p'?'☾':k==='e'?'⚡':'✦'}　${esc(v.name)}</button>`).join('')}${admin()?'<button class="new" onclick="edit(true)">＋ کمپین جدید</button>':''}</div>
 ${home?homeView():`<div class="grid"><section><div class="hero">${art()}<div><div class="row">پیشرفت من</div><h1>${esc(a.name)}</h1><div class="between">${fa(h)} از ${fa(n)} نوبت <b>${fa(Math.round(h/(n||1)*100))}٪</b></div><div class="bar"><i style="width:${h/(n||1)*100}%"></i></div></div></div>
 <div class="panel">${admin()?'<button class="link" onclick="edit(false)">⚙ ویرایش کمپین</button>':''}<div class="between"><h2>برنامهٔ ${day===today?'امروز':date(day,{day:'numeric',month:'long'})}</h2><span class="pill">${!n?'استراحت':day>today?fa(n)+' نوبت برنامه‌ریزی‌شده':h===n?'کامل شد ✓':fa(n-h)+' نوبت مانده'}</span></div>
-<div class="row"><button class="link" onclick="calendar()">▦ تقویم و ثبت روزهای قبل</button>${id==='e'?'<button class="link" onclick="personalWorkout()">روزهای ورزش من</button>':''}</div><div class="week">${range(today,7).reverse().map(d=>`<button class="${day===d?'active':''}" onclick="chooseDay('${d}');render()">${date(d,{weekday:'short'}).slice(0,1)}<b>${date(d,{day:'numeric'})}</b>${!slotsFor(d).length?'–':full(me,d)?'✓':'·'}</button>`).join('')}</div>
+<div class="row"><button class="link" onclick="calendar()">▦ تقویم و ثبت روزهای قبل</button>${id==='e'?'<button class="link" onclick="personalWorkout()">روزهای ورزش من</button>':''}</div><div class="week">${quickDates()}</div>
 ${n?slotsFor(day).map((v,i)=>`<div class="item"><span class="symbol">${id==='p'?'☼☀◒◑☾'[i]||'✦':'✦'}</span><b class="grow">${esc(v.slice(0,-6))}</b><span class="muted" dir="ltr">${fa(v.slice(-5))}</span><div class="row" style="flex-wrap:wrap;justify-content:end">${responseButtons(i,v)}</div></div>`).join(''):'<p>برای این روز نوبتی برنامه‌ریزی نشده است.</p>'}</div></section>
-<aside><div class="panel"><h2>مسیر من</h2><div class="stats"><div><b>🔥 ${fa(streak(me))}</b>روز پیاپی</div><div><b>🏆 ${fa(b)}</b>بهترین رکورد</div></div><div class="between"><b>نشان‌های کمپین</b>${admin()?'<button class="link" onclick="badge()">＋ افزودن نشان</button>':''}</div><div class="badges">${a.badges.map(([icon,name,t])=>`<div><div class="medal ${b<t?'locked':''}">${esc(icon)}</div>${esc(name)}<br><small>${b>=t?'گرفتی ✓':fa(t)+' روز'}</small></div>`).join('')}</div></div>
+<aside><div class="panel"><h2>مسیر من</h2><div class="stats"><div><b>🔥 ${fa(streak(me))}</b>روز پیاپی</div><div><b>🏆 ${fa(b)}</b>بهترین رکورد</div></div><div class="between"><b>نشان‌های کمپین</b>${admin()?'<button class="link" onclick="badge()">＋ افزودن نشان</button>':''}</div><div class="badges">${a.badges.map(([icon,name,t])=>`<div><div class="medal ${b<t?'locked':''}">${medalContent(icon)}</div>${esc(name)}<br><small>${b>=t?'گرفتی ✓':fa(t)+' روز'}</small></div>`).join('')}</div></div>
 <div class="panel"><div class="between"><h2>اعضای پاتوق · ${fa(people().length)} نفر</h2><span class="pill">${fa(pct)}٪ گروه</span></div><small>${date(day,{day:'numeric',month:'long'})} · نوبت‌های انجام‌شده و استریک فعلی</small>${people().map(u=>`<div class="item"><span class="avatar">${esc(s.people[u][0])}</span><b class="grow">${esc(s.people[u])}</b>${fa(hit(u,day))} از ${fa(slotsFor(day,u).length)} <small>🔥 ${fa(streak(u))}</small></div>`).join('')}</div></aside></div><footer class="muted">زمان‌ها به وقت تهران · با تکمیل همهٔ نوبت‌ها یک روز به استریک اضافه می‌شود.</footer>`}</main>`}
 function pop(title,html,save){$('modal').innerHTML=`<div class="between"><h2>${title}</h2><button type="button" onclick="$('modal').close()">×</button></div><form id="form">${html}${save?'<button class="primary">ذخیره</button>':''}<p id="error" role="alert"></p></form>`;$('form').onsubmit=e=>{e.preventDefault();save?.()};$('modal').showModal()}
 function msg(v){if($('modal').open){$('error').textContent=v;return}$('toast').hidden=false;$('toast').textContent=v;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,4000)}
@@ -187,7 +195,43 @@ function edit(fresh){
  $('addSlot').onclick=()=>addSlot('نوبت جدید 08:00')
 }
 
-function badge(){pop('نشان جدید','نماد یا ایموجی'+field('icon','🎖️',8)+'نام نشان'+field('label','',16)+'روزهای پیاپی لازم<input id="limit" type="number" min="1" max="3650" required value="7">',()=>change('save',{id,a:{...c(),badges:[...c().badges,[val('icon'),val('label'),+val('limit')]]}}))}
+const badgeImagePattern=/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/
+function medalContent(icon){
+ return badgeImagePattern.test(icon)?`<img class="medal-image" src="${icon}" alt="">`:esc(icon)
+}
+async function encodeBadgeImage(file){
+ if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)||file.size>10*1024*1024)
+  throw new Error('تصویر PNG، JPEG، WebP یا GIF تا ۱۰ مگابایت انتخاب کنید.')
+ const image=await createImageBitmap(file)
+ try{
+  const canvas=document.createElement('canvas'),size=144
+  canvas.width=canvas.height=size
+  const factor=Math.min(size/image.width,size/image.height)
+  const width=Math.round(image.width*factor),height=Math.round(image.height*factor)
+  canvas.getContext('2d').drawImage(image,(size-width)/2,(size-height)/2,width,height)
+  const encoded=canvas.toDataURL('image/webp',0.78)
+  if(!badgeImagePattern.test(encoded)||encoded.length>16000)throw new Error('لطفاً تصویر ساده‌تر یا کوچک‌تری انتخاب کنید.')
+  return encoded
+ }finally{image.close()}
+}
+function badge(){
+ let saving=false
+ pop('نشان جدید',`<label>تصویر نشان<input id="badgeImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><label>نماد جایگزین${field('icon','🎖️',8)}</label><label>نام نشان${field('label','',16)}</label><label>روزهای پیاپی لازم<input id="limit" type="number" min="1" max="3650" required value="7"></label>`,async()=>{
+  if(saving||busy)return
+  const original=$('form'),file=$('badgeImage').files[0],label=val('label'),limit=+val('limit'),k=id,campaign=c()
+  saving=true
+  try{
+   const icon=file?await encodeBadgeImage(file):val('icon')
+   if($('form')!==original||!$('modal').open)return
+   const payload={id:k,a:{...campaign,badges:[...campaign.badges,[icon,label,limit]]}}
+   if(new TextEncoder().encode(JSON.stringify(payload)).length>47500)
+    return msg('فضای تصاویر این کمپین پر شده است. می‌توانید نشان را با نماد ذخیره کنید.')
+   await change('save',payload)
+  }catch(error){if($('modal').open&&$('form')===original)msg(error instanceof Error?error.message:'تصویر باز نشد.')}
+  finally{saving=false}
+ })
+}
+
 async function copyText(){let t=$('text');t.select();try{await navigator.clipboard.writeText(t.value);msg('کپی شد')}catch{msg(document.execCommand('copy')?'کپی شد':'متن را دستی کپی کنید')}}
 function report(){let days=range(today,7),total=0,planned=0,lines=people().map(u=>{let sum=days.reduce((z,d)=>z+hit(u,d),0),n=days.reduce((z,d)=>z+slotsFor(d,u).length,0);total+=sum;planned+=n;return s.people[u]+' · '+sum+' از '+n+' نوبت · 🔥 '+streak(u)+' روز'}),fmt=d=>date(d,{day:'numeric',month:'long'})
 pop('گزارش هفت روز اخیر','<p>گزارش شامل نام و عملکرد اعضاست. قبل از ارسال می‌توانید متن را ویرایش کنید.</p><textarea id="text"></textarea><button type="button" class="primary" onclick="copyText()">کپی پیام</button> '+(navigator.share?'<button type="button" onclick="navigator.share({text:val(\'text\')}).catch(()=>{})">اشتراک‌گذاری</button>':''))
@@ -295,6 +339,7 @@ async function start(){
 
 setInterval(async()=>{if(online&&!ready||busy||$('modal').open||!s.people[me]||online&&(!db||me==="me"))return;let t=now();if(t!==today){day=today=t;render()}if(online){busy=true;try{let old=JSON.stringify(s);await rpc('read',{});if(JSON.stringify(s)!==old)render()}catch{msg('همگام‌سازی ناموفق بود')}finally{busy=false}}},15000)
 start()
+
 
 
 
