@@ -99,6 +99,17 @@ function isEnrolled(k,u=me){
 function managerName(){return s.people[s.owner]||'مدیر گروه'}
 function editFromCatalog(k){if(admin()&&s.campaigns[k]&&!s.campaigns[k].archivedAt){id=k;edit(false)}}
 function openCatalog(){home=true;catalog=true;day=today;render()}
+function groupRoster(){
+ if(!admin())return ''
+ const campaigns=activeCampaigns()
+ const members=Object.entries(s.people)
+ return `<section class="panel" style="margin-top:16px"><div class="between"><h2>اعضای گروه · ${fa(members.length)} نفر</h2>${online?'<button class="link" onclick="refreshGroup(true)">به‌روزرسانی</button>':''}</div>
+ ${members.map(([u,name])=>{
+  const joined=campaigns.filter(([k])=>isEnrolled(k,u)).map(([,c])=>esc(c.name))
+  return `<div class="item"><div class="grow"><b>${esc(name)}</b><br><small>${joined.length?joined.join('، '):'هنوز کمپینی انتخاب نکرده'}</small></div></div>`
+ }).join('')}</section>`
+}
+
 function campaignCatalog(){
  const cards=activeCampaigns().map(([k,a])=>{
   const joined=isEnrolled(k)
@@ -107,7 +118,7 @@ function campaignCatalog(){
    <div class="row campaign-actions">${joined?`<button class="link" onclick="chooseCampaign('${k}');render()">باز کردن</button>`:''}${admin()?`<button class="link" aria-label="ویرایش کمپین ${esc(a.name)}" onclick="editFromCatalog('${k}')">ویرایش</button>`:''}
    ${joined?`<button class="link" onclick="leaveCampaign('${k}')">خروج از کمپین</button>`:`<button class="primary" onclick="change('campaign_join',{id:'${k}'})">عضویت در کمپین</button>`}</div></section>`
  }).join('')
- return `<h2 style="margin-bottom:12px">انتخاب کمپین</h2>${cards?`<div class="home-grid">${cards}</div>`:'<div class="panel">هنوز کمپین فعالی وجود ندارد.</div>'}`
+ return `<h2 style="margin-bottom:12px">انتخاب کمپین</h2>${cards?`<div class="home-grid">${cards}</div>`:'<div class="panel">هنوز کمپین فعالی وجود ندارد.</div>'}${groupRoster()}`
 }
 function leaveCampaign(k){
  const a=s.campaigns[k]
@@ -202,7 +213,7 @@ ${home?(catalog?campaignCatalog():homeView()):`<div class="grid"><section><div c
 <div class="row"><button class="link" onclick="calendar()">▦ تقویم و ثبت روزهای قبل</button>${id==='e'?'<button class="link" onclick="personalWorkout()">روزهای ورزش من</button>':''}</div><div class="week">${quickDates()}</div>
 ${n?slotsFor(day).map((v,i)=>`<div class="item"><span class="symbol">${id==='p'?'☼☀◒◑☾'[i]||'✦':'✦'}</span><b class="grow">${esc(v.slice(0,-6))}</b><span class="muted" dir="ltr">${fa(v.slice(-5))}</span><div class="row" style="flex-wrap:wrap;justify-content:end">${responseButtons(i,v)}</div></div>`).join(''):'<p>برای این روز نوبتی برنامه‌ریزی نشده است.</p>'}</div></section>
 <aside><div class="panel"><h2>مسیر من</h2><div class="stats"><div><b>🔥 ${fa(streak(me))}</b>روز پیاپی</div><div><b>🏆 ${fa(b)}</b>بهترین رکورد</div></div><div class="between"><b>نشان‌های کمپین</b>${admin()?'<button class="link" onclick="badge()">＋ افزودن نشان</button>':''}</div><div class="badges">${badgeCards(b)}</div></div>
-<div class="panel"><div class="between"><h2>اعضای پاتوق · ${fa(people().length)} نفر</h2><span class="pill">${fa(pct)}٪ گروه</span></div><small>${date(day,{day:'numeric',month:'long'})} · نوبت‌های انجام‌شده و استریک فعلی</small>${people().map(u=>`<div class="item"><span class="avatar">${esc(s.people[u][0])}</span><b class="grow">${esc(s.people[u])}</b>${fa(hit(u,day))} از ${fa(slotsFor(day,u).length)} <small>🔥 ${fa(streak(u))}</small></div>`).join('')}</div></aside></div><footer class="muted">زمان‌ها به وقت تهران · با تکمیل همهٔ نوبت‌ها یک روز به استریک اضافه می‌شود.</footer>`}</main>`}
+<div class="panel"><div class="between"><h2>اعضای کمپین · ${fa(people().length)} نفر</h2><span class="pill">${fa(pct)}٪ گروه</span></div><small>${date(day,{day:'numeric',month:'long'})} · نوبت‌های انجام‌شده و استریک فعلی</small>${people().map(u=>`<div class="item"><span class="avatar">${esc(s.people[u][0])}</span><b class="grow">${esc(s.people[u])}</b>${fa(hit(u,day))} از ${fa(slotsFor(day,u).length)} <small>🔥 ${fa(streak(u))}</small></div>`).join('')}</div></aside></div><footer class="muted">زمان‌ها به وقت تهران · با تکمیل همهٔ نوبت‌ها یک روز به استریک اضافه می‌شود.</footer>`}</main>`}
 function pop(title,html,save){$('modal').innerHTML=`<div class="between"><h2>${title}</h2><button type="button" onclick="$('modal').close()">×</button></div><form id="form">${html}${save?'<button class="primary">ذخیره</button>':''}<p id="error" role="alert"></p></form>`;$('form').onsubmit=e=>{e.preventDefault();save?.()};$('modal').showModal()}
 function msg(v){if($('modal').open){$('error').textContent=v;return}$('toast').hidden=false;$('toast').textContent=v;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,4000)}
 const field=(k,v,max=26)=>`<input id="${k}" required pattern=".*\\S.*" maxlength="${max}" value="${esc(v)}">`,val=k=>$(k).value.trim()
@@ -498,18 +509,21 @@ async function start(){
  }catch{screen('<p>دسترسی به حساب تأیید نشد. مرورگر را پاک نکنید.</p><button onclick="location.reload()">تلاش دوباره</button>')}
 }
 
-setInterval(async()=>{if(online&&!ready||busy||$('modal').open||!s.people[me]||online&&(!db||me==="me"))return;let t=now();if(t!==today){day=today=t;render()}if(online){busy=true;try{let old=JSON.stringify(s);await rpc('read',{});if(JSON.stringify(s)!==old)render()}catch{msg('همگام‌سازی ناموفق بود')}finally{busy=false}}},15000)
+async function refreshGroup(manual=false){
+ if(!online||!ready||busy||$('modal').open||!db)return
+ busy=true
+ try{
+  const previous=JSON.stringify(s)
+  const {data,error}=await db.rpc('hamrah',{r:room,op:'read',p:{}})
+  if(error||!data)throw error||Error('Group unavailable')
+  s=data
+  const current=now(),newDay=current!==today
+  if(newDay){const viewingToday=day===today;today=current;if(viewingToday)day=today}
+  if(manual||newDay||JSON.stringify(s)!==previous)render()
+  if(manual)msg('فهرست اعضا به‌روز شد.')
+ }catch{if(manual)msg('دریافت فهرست اعضا ممکن نشد. دوباره تلاش کنید.')}
+ finally{busy=false}
+}
+setInterval(()=>refreshGroup(),15000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshGroup()})
 start()
-
-
-
-
-
-
-
-
-
-
-
-
-
