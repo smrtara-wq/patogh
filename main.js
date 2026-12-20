@@ -97,13 +97,14 @@ function isEnrolled(k,u=me){
  return s.campaignMembership[u][k]===true
 }
 function managerName(){return s.people[s.owner]||'مدیر گروه'}
+function editFromCatalog(k){if(admin()&&s.campaigns[k]&&!s.campaigns[k].archivedAt){id=k;edit(false)}}
 function openCatalog(){home=true;catalog=true;day=today;render()}
 function campaignCatalog(){
  const cards=activeCampaigns().map(([k,a])=>{
   const joined=isEnrolled(k)
   return `<section class="panel home-card" style="--c:${a.color};--p:${a.color}12"><div class="between"><h2>${esc(a.name)}</h2>${joined?'<span class="pill">عضو هستی</span>':''}</div>
    <p class="muted">مدیر کمپین · ${esc(managerName())}</p>
-   <div class="row campaign-actions">${joined||admin()?`<button class="link" onclick="chooseCampaign('${k}');render()">${joined?'باز کردن':'تنظیمات کمپین'}</button>`:''}
+   <div class="row campaign-actions">${joined?`<button class="link" onclick="chooseCampaign('${k}');render()">باز کردن</button>`:''}${admin()?`<button class="link" aria-label="ویرایش کمپین ${esc(a.name)}" onclick="editFromCatalog('${k}')">ویرایش</button>`:''}
    ${joined?`<button class="link" onclick="leaveCampaign('${k}')">خروج از کمپین</button>`:`<button class="primary" onclick="change('campaign_join',{id:'${k}'})">عضویت در کمپین</button>`}</div></section>`
  }).join('')
  return `<h2 style="margin-bottom:12px">انتخاب کمپین</h2>${cards?`<div class="home-grid">${cards}</div>`:'<div class="panel">هنوز کمپین فعالی وجود ندارد.</div>'}`
@@ -281,13 +282,13 @@ function badgeProgress(rule,record){
  return best
 }
 function badgeCards(record){
- return c().badges.map(([icon,name,target,rule])=>{
+ return c().badges.map(([icon,name,target,rule],index)=>{
   const progress=badgeProgress(rule,record),earned=progress>=target
   const option=rule?.optionLabel?esc(rule.optionLabel):'',slot=rule?.slot?esc(rule.slot):''
   const detail=[slot,option].filter(Boolean).join(' · ')
   const unit=rule?.metric==='total'?'ثبت':rule?.metric==='totalDays'?'روز':rule?.metric==='streak'?'روز پیاپی':'روز کامل پیاپی'
   const hint=detail?`<small>${detail}</small><br>`:''
-  return `<div><div class="medal ${earned?'':'locked'}">${medalContent(icon)}</div>${esc(name)}<br>${hint}<small>${earned?'گرفتی ✓ · ':''}${fa(progress)} از ${fa(target)} ${unit}</small></div>`
+  return `<div><div class="medal ${earned?'':'locked'}">${medalContent(icon)}</div>${esc(name)}<br>${hint}<small>${earned?'گرفتی ✓ · ':''}${fa(progress)} از ${fa(target)} ${unit}</small>${admin()?`<br><button class="link" aria-label="ویرایش نشان ${esc(name)}" onclick="badge(${index})">ویرایش</button>`: ''}</div>`
  }).join('')
 }
 
@@ -310,34 +311,71 @@ async function encodeBadgeImage(file){
   return encoded
  }finally{image.close()}
 }
-function badge(){
- let saving=false
- const options=badgeOptions()
+function saveBadges(campaignId,campaign,badges){
+ const payload={id:campaignId,a:{...campaign,badges}}
+ if(new TextEncoder().encode(JSON.stringify(payload)).length>47500)
+  return msg('فضای تصاویر این کمپین پر شده است. می‌توانید نشان را با نماد ذخیره کنید.')
+ return change('save',payload)
+}
+function confirmBadgeRemoval(campaignId,index){
+ if(!admin())return
+ const campaign=s.campaigns[campaignId], existing=campaign?.badges[index]
+ if(!existing||campaign.archivedAt)return
+ $('modal').close()
+ pop('حذف نشان',`<p>نشان «${esc(existing[1])}» از کمپین حذف می‌شود.</p><button type="button" class="delete-campaign" id="confirmBadgeRemoval">تأیید حذف نشان</button>`)
+ $('confirmBadgeRemoval').onclick=()=>{
+  if(!busy)saveBadges(campaignId,campaign,campaign.badges.filter((_,i)=>i!==index))
+ }
+}
+function badge(index){
+ if(!admin())return
+ const campaignId=id, campaign=c()
+ const existing=Number.isInteger(index)?campaign.badges[index]:null
+ const [oldIcon,oldLabel,oldLimit,oldRule]=existing||['🎖️','',7,null]
+ const hasImage=badgeImagePattern.test(oldIcon)
+ const currentCustom=['single','multi'].includes(responseMode())
+ const options=badgeOptions().map(([value,label])=>({value,label,custom:currentCustom}))
+ if(oldRule?.option!=null&&!options.some(o=>o.value===oldRule.option&&o.custom===!!oldRule.custom)){
+  options.push({value:oldRule.option,label:oldRule.optionLabel||oldRule.option,custom:!!oldRule.custom})
+ }
  const slots=[...new Set([...scheduleFor(today).slots,...scheduleFor(shift(today,1)).slots].map(slotName))]
+ if(oldRule?.slot&&!slots.includes(oldRule.slot))slots.push(oldRule.slot)
  const choices=`<label>نوبت<select id="badgeSlot"><option value="">همهٔ نوبت‌ها</option>${slots.map((name,i)=>`<option value="${i}">${esc(name)}</option>`).join('')}</select></label>
- <label>پاسخ<select id="badgeOption"><option value="">هر پاسخ انجام‌شده</option>${options.map(([,label],i)=>`<option value="${i}">${esc(label)}</option>`).join('')}</select></label>`
- pop('نشان جدید',`<label>تصویر نشان<input id="badgeImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><label>نماد جایگزین${field('icon','🎖️',8)}</label><label>نام نشان${field('label','',16)}</label>
+ <label>پاسخ<select id="badgeOption"><option value="">هر پاسخ انجام‌شده</option>${options.map(({label},i)=>`<option value="${i}">${esc(label)}</option>`).join('')}</select></label>`
+ let saving=false
+ pop(existing?'ویرایش نشان':'نشان جدید',`<label>تصویر نشان<input id="badgeImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+ ${hasImage?`<div class="row"><div class="medal">${medalContent(oldIcon)}</div><label><input type="checkbox" id="replaceBadgeImage" style="width:auto"> استفاده از نماد به جای تصویر فعلی</label></div>`:''}
+ <label>نماد جایگزین${field('icon',hasImage?'🎖️':oldIcon,8)}</label><label>نام نشان${field('label',oldLabel,16)}</label>
  <label>نوع شرط<select id="badgeMetric"><option value="complete">روزهای کامل پیاپی</option><option value="streak">روزهای پیاپی با این پاسخ یا نوبت</option><option value="total">مجموع ثبت‌ها</option><option value="totalDays">مجموع روزها، بدون شرط پیاپی</option></select></label>
- <div id="badgeFilters" hidden>${choices}</div><label>حد نصاب<input id="limit" type="number" min="1" max="3650" required value="7"></label>`,async()=>{
+ <div id="badgeFilters" hidden>${choices}</div><label>حد نصاب<input id="limit" type="number" min="1" max="3650" required value="${oldLimit}"></label>
+ ${existing?'<p><button type="button" id="removeBadge" class="delete-campaign">حذف نشان</button></p>':''}`,async()=>{
   if(saving||busy)return
-  const original=$('form'),file=$('badgeImage').files[0],label=val('label'),limit=+val('limit'),k=id,campaign=c()
+  const form=$('form'),file=$('badgeImage').files[0],label=val('label'),limit=+val('limit')
   const metric=val('badgeMetric'), slotIndex=val('badgeSlot'), optionIndex=val('badgeOption')
-  const mode=responseMode(), selected=optionIndex===''?null:options[Number(optionIndex)]
+  const option=optionIndex===''||metric==='complete'?null:options[Number(optionIndex)]
   const rule={metric,slot:metric==='complete'||slotIndex===''?null:slots[Number(slotIndex)],
-   option:metric==='complete'?null:selected?.[0]??null,optionLabel:metric==='complete'?null:selected?.[1]??null,
-   custom:mode==='single'||mode==='multi'}
+   option:option?.value??null,optionLabel:option?.label??null,custom:option?.custom??false}
+  const symbol=hasImage&&!$('replaceBadgeImage').checked?oldIcon:val('icon')
   saving=true
   try{
-   const icon=file?await encodeBadgeImage(file):val('icon')
-   if($('form')!==original||!$('modal').open)return
-   const payload={id:k,a:{...campaign,badges:[...campaign.badges,[icon,label,limit,rule]]}}
-   if(new TextEncoder().encode(JSON.stringify(payload)).length>47500)
-    return msg('فضای تصاویر این کمپین پر شده است. می‌توانید نشان را با نماد ذخیره کنید.')
-   await change('save',payload)
-  }catch(error){if($('modal').open&&$('form')===original)msg(error instanceof Error?error.message:'تصویر باز نشد.')}
+   const icon=file?await encodeBadgeImage(file):symbol
+   if($('form')!==form||!$('modal').open)return
+   const badges=campaign.badges.slice()
+   if(existing)badges[index]=[icon,label,limit,rule]
+   else badges.push([icon,label,limit,rule])
+   await saveBadges(campaignId,campaign,badges)
+  }catch(error){if($('modal').open&&$('form')===form)msg(error instanceof Error?error.message:'تصویر باز نشد.')}
   finally{saving=false}
  })
- $('badgeMetric').onchange=()=>{$('badgeFilters').hidden=val('badgeMetric')==='complete'}
+ $('badgeMetric').value=oldRule?.metric||'complete'
+ const toggleFilters=()=>{$('badgeFilters').hidden=val('badgeMetric')==='complete'}
+ $('badgeMetric').onchange=toggleFilters
+ toggleFilters()
+ const slotIndex=slots.indexOf(oldRule?.slot)
+ const optionIndex=options.findIndex(o=>o.value===oldRule?.option&&o.custom===!!oldRule?.custom)
+ if(slotIndex!==-1)$('badgeSlot').value=String(slotIndex)
+ if(optionIndex!==-1)$('badgeOption').value=String(optionIndex)
+ if(existing)$('removeBadge').onclick=()=>confirmBadgeRemoval(campaignId,index)
 }
 
 async function copyText(){let t=$('text');t.select();try{await navigator.clipboard.writeText(t.value);msg('کپی شد')}catch{msg(document.execCommand('copy')?'کپی شد':'متن را دستی کپی کنید')}}
