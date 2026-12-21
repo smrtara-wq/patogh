@@ -32,7 +32,7 @@ function best(u){
  return b
 }
 function art(){return `<svg class="art" viewBox="0 0 320 200" preserveAspectRatio="xMinYMax meet"><g fill="#fff3bf">${[35,96,200,248,149,65,270].map((x,i)=>`<path transform="translate(${x} ${18+i*37%78})" d="M0 -5L1 -1L5 0L1 1L0 5L-1 1L-5 0L-1 -1Z"/>`).join('')}${id==='p'?'<path d="M159 17a27 27 0 1 0 29 39 24 24 0 0 1-29-39"/>':'<circle cx="115" cy="61" r="33"/>'}</g><path fill="#ffffff25" d="M0 106Q60 54 160 130T320 151V200H0"/><path fill="#21184b55" d="M0 126L82 84L155 148L209 108L320 200H0"/>${id==='p'?`<g fill="#251953"><path d="M58 193V137H63Q50 112 104 85L107 72L110 85Q164 112 151 137H156V194Z"/>${[30,182].map(x=>`<path transform="translate(${x} 0)" d="M-8 185V93L-13 86H-7V72L0 46L7 72V86H13L8 93V185Z"/>`).join('')}${[73,101,129].map(x=>`<path fill="#ffd891" d="M${x} 173v-17q6-16 12 0v17Z"/>`).join('')}</g>`:''}<path fill="#201646" opacity=".8" d="M0 159Q115 207 200 157Q236 143 320 200H0"/></svg>`}
-function chooseCampaign(k){if(!isEnrolled(k)&&!admin())return;id=k;home=false;catalog=false;day=today}
+function chooseCampaign(k){if(!isEnrolled(k)&&!canManageCampaign(k))return;id=k;home=false;catalog=false;day=today}
 function chooseDay(k){day=k}
 function quickDates(){
  return range(shift(day,4),7).map(d=>{
@@ -97,8 +97,9 @@ function isEnrolled(k,u=me){
  if(!Object.hasOwn(s.campaignMembership||{},u))return true
  return s.campaignMembership[u][k]===true
 }
-function managerName(){return s.people[s.owner]||'مدیر گروه'}
-function editFromCatalog(k){if(admin()&&s.campaigns[k]&&!s.campaigns[k].archivedAt){id=k;edit(false)}}
+function canManageCampaign(k=id){return admin()||s.campaigns[k]?.manager===me}
+function managerName(k=id){return s.people[s.campaigns[k]?.manager||s.owner]||'مدیر کمپین'}
+function editFromCatalog(k){if(canManageCampaign(k)&&s.campaigns[k]&&!s.campaigns[k].archivedAt){id=k;edit(false)}}
 function openCatalog(){home=true;catalog=true;day=today;render()}
 function groupRoster(){
  if(!admin())return ''
@@ -115,8 +116,8 @@ function campaignCatalog(){
  const cards=activeCampaigns().map(([k,a])=>{
   const joined=isEnrolled(k)
   return `<section class="panel home-card" style="--c:${a.color};--p:${a.color}12"><div class="between"><h2>${esc(a.name)}</h2>${joined?'<span class="pill">عضو هستی</span>':''}</div>
-   <p class="muted">مدیر کمپین · ${esc(managerName())}</p>
-   <div class="row campaign-actions">${joined?`<button class="link" onclick="chooseCampaign('${k}');render()">باز کردن</button>`:''}${admin()?`<button class="link" aria-label="ویرایش کمپین ${esc(a.name)}" onclick="editFromCatalog('${k}')">ویرایش</button>`:''}
+   <p class="muted">مدیر کمپین · ${esc(managerName(k))}</p>
+   <div class="row campaign-actions">${joined?`<button class="link" onclick="chooseCampaign('${k}');render()">باز کردن</button>`:''}${canManageCampaign(k)?`<button class="link" aria-label="ویرایش کمپین ${esc(a.name)}" onclick="editFromCatalog('${k}')">ویرایش</button>`:''}
    ${joined?`<button class="link" onclick="leaveCampaign('${k}')">خروج از کمپین</button>`:`<button class="primary" onclick="change('campaign_join',{id:'${k}'})">عضویت در کمپین</button>`}</div></section>`
  }).join('')
  return `<h2 style="margin-bottom:12px">انتخاب کمپین</h2>${cards?`<div class="home-grid">${cards}</div>`:'<div class="panel">هنوز کمپین فعالی وجود ندارد.</div>'}${groupRoster()}`
@@ -128,7 +129,7 @@ function leaveCampaign(k){
 }
 function confirmCampaignDeletion(k){
  const a=s.campaigns[k]
- if(!admin()||!a||a.archivedAt)return
+ if(!canManageCampaign(k)||!a||a.archivedAt)return
  pop('تأیید حذف کمپین',`<p>«${esc(a.name)}» از فهرست همهٔ اعضا حذف می‌شود. برای تأیید دوباره، نام کمپین را وارد کنید.</p><label>نام کمپین<input id="campaignConfirm" required autocomplete="off"></label>`,()=>{
   if(val('campaignConfirm')!==a.name)return msg('نام واردشده با نام کمپین یکی نیست.')
   change('campaign_delete',{id:k,confirm:a.name})
@@ -158,7 +159,7 @@ function homeView(){
   id=k;day=today
   const slots=slotsFor(today)
   return `<section class="panel home-card" style="--c:${a.color};--p:${a.color}12"><div class="between"><h2><button class="link home-title" onclick="chooseCampaign('${k}');render()">${esc(a.name)}</button></h2><span class="pill">${slots.length?fa(hit(me,today))+' از '+fa(slots.length):'استراحت'}</span></div>
-  <p class="muted">مدیر کمپین · ${esc(managerName())}</p>
+  <p class="muted">مدیر کمپین · ${esc(managerName(k))}</p>
   ${slots.map((v,i)=>`<div class="item"><div class="grow"><b>${esc(v.slice(0,-6))}</b><small style="display:block" dir="ltr">${fa(v.slice(-5))}</small></div><div class="row home-actions">${responseButtons(i,v)}</div></div>`).join('')}</section>`
  }).join('')
  id=selected;day=selectedDay
@@ -203,17 +204,17 @@ function toggleSlot(i){
 function render(){
 const available=activeCampaigns()
 if(!available.some(([k])=>k===id)){id=available[0]?.[0];home=true}
-if(!home&&!isEnrolled(id)&&!admin())home=true
+if(!home&&!isEnrolled(id)&&!canManageCampaign())home=true
 let a=c()||{color:colors[0]},n=home?0:slotsFor(day).length,h=home?0:hit(me,day),b=home?0:best(me),pct=home?0:Math.round(100*people().reduce((z,u)=>z+hit(u,day),0)/(people().reduce((z,u)=>z+slotsFor(day,u).length,0)||1))
 document.body.style.cssText='--c:'+a.color+';--p:'+a.color+'12'
 $('app').innerHTML=`<header><nav><div class="row brand"><span class="logo"><img src="patogh-icon.png" alt=""></span>پاتوق</div><div class="row"><button onclick="invite()">＋ دعوت دوستان</button><button class="link" onclick="profile()" title="حساب من">حساب من</button></div></nav></header>
 <main>${online&&!linked()?'<div class="between panel" style="margin:14px 0;padding:12px"><small>برای حفظ سوابق روی گوشی جدید</small><button class="link" onclick="profile()">اتصال به گوگل</button></div>':''}<div class="between intro"><div><h1>سلام، ${s.people[me]==='من'?'همراه':esc(s.people[me])} 👋</h1><div class="muted">${date(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${online?'گروهی':'نسخهٔ محلی'}</div></div>${home?'':'<button onclick="report()">▥　گزارش هفتگی</button>'}</div>
-<div class="tabs"><button class="${home&&!catalog?'active':''}" onclick="openHome()">خانه</button><button class="${home&&catalog?'active':''}" onclick="openCatalog()">کمپین‌ها</button>${available.filter(([k])=>isEnrolled(k)).map(([k,v])=>`<button class="${!home&&k===id?'active':''}" onclick="chooseCampaign('${k}');render()">${k==='p'?'☾':k==='e'?'⚡':'✦'}　${esc(v.name)}</button>`).join('')}${admin()?'<button class="new" onclick="edit(true)">＋ کمپین جدید</button>':''}</div>
+<div class="tabs"><button class="${home&&!catalog?'active':''}" onclick="openHome()">خانه</button><button class="${home&&catalog?'active':''}" onclick="openCatalog()">کمپین‌ها</button>${available.filter(([k])=>isEnrolled(k)).map(([k,v])=>`<button class="${!home&&k===id?'active':''}" onclick="chooseCampaign('${k}');render()">${k==='p'?'☾':k==='e'?'⚡':'✦'}　${esc(v.name)}</button>`).join('')}<button class="new" onclick="edit(true)">＋ کمپین جدید</button></div>
 ${home?(catalog?campaignCatalog():homeView()):`<div class="grid"><section><div class="hero">${art()}<div><div class="row">پیشرفت من</div><h1>${esc(a.name)}</h1><div>مدیر کمپین · ${esc(managerName())}</div><div class="between">${fa(h)} از ${fa(n)} نوبت <b>${fa(Math.round(h/(n||1)*100))}٪</b></div><div class="bar"><i style="width:${h/(n||1)*100}%"></i></div></div></div>
-<div class="panel"><div class="row campaign-actions">${admin()?'<button class="link" onclick="edit(false)">⚙ ویرایش کمپین</button>':''}${isEnrolled(id)?`<button class="link" onclick="leaveCampaign('${id}')">خروج از کمپین</button>`:`<button class="link" onclick="change('campaign_join',{id})">عضویت در کمپین</button>`}</div><div class="between"><h2>برنامهٔ ${day===today?'امروز':date(day,{day:'numeric',month:'long'})}</h2><span class="pill">${!n?'استراحت':day>today?fa(n)+' نوبت برنامه‌ریزی‌شده':h===n?'کامل شد ✓':fa(n-h)+' نوبت مانده'}</span></div>
+<div class="panel"><div class="row campaign-actions">${canManageCampaign()?'<button class="link" onclick="edit(false)">⚙ ویرایش کمپین</button>':''}${isEnrolled(id)?`<button class="link" onclick="leaveCampaign('${id}')">خروج از کمپین</button>`:`<button class="link" onclick="change('campaign_join',{id})">عضویت در کمپین</button>`}</div><div class="between"><h2>برنامهٔ ${day===today?'امروز':date(day,{day:'numeric',month:'long'})}</h2><span class="pill">${!n?'استراحت':day>today?fa(n)+' نوبت برنامه‌ریزی‌شده':h===n?'کامل شد ✓':fa(n-h)+' نوبت مانده'}</span></div>
 <div class="row"><button class="link" onclick="calendar()">▦ تقویم و ثبت روزهای قبل</button>${id==='e'?'<button class="link" onclick="personalWorkout()">روزهای ورزش من</button>':''}</div><div class="week">${quickDates()}</div>
 ${n?slotsFor(day).map((v,i)=>`<div class="item"><span class="symbol">${id==='p'?'☼☀◒◑☾'[i]||'✦':'✦'}</span><b class="grow">${esc(v.slice(0,-6))}</b><span class="muted" dir="ltr">${fa(v.slice(-5))}</span><div class="row" style="flex-wrap:wrap;justify-content:end">${responseButtons(i,v)}</div></div>`).join(''):'<p>برای این روز نوبتی برنامه‌ریزی نشده است.</p>'}</div></section>
-<aside><div class="panel"><h2>مسیر من</h2><div class="stats"><div><b>🔥 ${fa(streak(me))}</b>روز پیاپی</div><div><b>🏆 ${fa(b)}</b>بهترین رکورد</div></div><div class="between"><b>نشان‌های کمپین</b>${admin()?'<button class="link" onclick="badge()">＋ افزودن نشان</button>':''}</div><div class="badges">${badgeCards(b)}</div></div>
+<aside><div class="panel"><h2>مسیر من</h2><div class="stats"><div><b>🔥 ${fa(streak(me))}</b>روز پیاپی</div><div><b>🏆 ${fa(b)}</b>بهترین رکورد</div></div><div class="between"><b>نشان‌های کمپین</b>${canManageCampaign()?'<button class="link" onclick="badge()">＋ افزودن نشان</button>':''}</div><div class="badges">${badgeCards(b)}</div></div>
 <div class="panel"><div class="between"><h2>اعضای کمپین · ${fa(people().length)} نفر</h2><span class="pill">${fa(pct)}٪ گروه</span></div><small>${date(day,{day:'numeric',month:'long'})} · نوبت‌های انجام‌شده و استریک فعلی</small>${people().map(u=>`<div class="item"><span class="avatar">${esc(s.people[u][0])}</span><b class="grow">${esc(s.people[u])}</b>${fa(hit(u,day))} از ${fa(slotsFor(day,u).length)} <small>🔥 ${fa(streak(u))}</small></div>`).join('')}</div></aside></div><footer class="muted">زمان‌ها به وقت تهران · با تکمیل همهٔ نوبت‌ها یک روز به استریک اضافه می‌شود.</footer>`}</main>`}
 function pop(title,html,save){$('modal').innerHTML=`<div class="between"><h2>${title}</h2><button type="button" onclick="$('modal').close()">×</button></div><form id="form">${html}${save?'<button class="primary">ذخیره</button>':''}<p id="error" role="alert"></p></form>`;$('form').onsubmit=e=>{e.preventDefault();save?.()};$('modal').showModal()}
 function msg(v){if($('modal').open){$('error').textContent=v;return}$('toast').hidden=false;$('toast').textContent=v;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,4000)}
@@ -300,7 +301,7 @@ function badgeCards(record){
   const detail=[slot,option].filter(Boolean).join(' · ')
   const unit=rule?.metric==='total'?'ثبت':rule?.metric==='totalDays'?'روز':rule?.metric==='streak'?'روز پیاپی':'روز کامل پیاپی'
   const hint=detail?`<small>${detail}</small><br>`:''
-  return `<div><div class="medal ${earned?'':'locked'}">${medalContent(icon)}</div>${esc(name)}<br>${hint}<small>${earned?'گرفتی ✓ · ':''}${fa(progress)} از ${fa(target)} ${unit}</small>${admin()?`<br><button class="link" aria-label="ویرایش نشان ${esc(name)}" onclick="badge(${index})">ویرایش</button>`: ''}</div>`
+  return `<div><div class="medal ${earned?'':'locked'}">${medalContent(icon)}</div>${esc(name)}<br>${hint}<small>${earned?'گرفتی ✓ · ':''}${fa(progress)} از ${fa(target)} ${unit}</small>${canManageCampaign()?`<br><button class="link" aria-label="ویرایش نشان ${esc(name)}" onclick="badge(${index})">ویرایش</button>`: ''}</div>`
  }).join('')
 }
 
@@ -330,7 +331,7 @@ function saveBadges(campaignId,campaign,badges){
  return change('save',payload)
 }
 function confirmBadgeRemoval(campaignId,index){
- if(!admin())return
+ if(!canManageCampaign(campaignId))return
  const campaign=s.campaigns[campaignId], existing=campaign?.badges[index]
  if(!existing||campaign.archivedAt)return
  $('modal').close()
@@ -340,7 +341,7 @@ function confirmBadgeRemoval(campaignId,index){
  }
 }
 function badge(index){
- if(!admin())return
+ if(!canManageCampaign())return
  const campaignId=id, campaign=c()
  const existing=Number.isInteger(index)?campaign.badges[index]:null
  const [oldIcon,oldLabel,oldLimit,oldRule]=existing||['🎖️','',7,null]
