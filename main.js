@@ -215,7 +215,7 @@ ${home?(catalog?campaignCatalog():homeView()):`<div class="grid"><section><div c
 <div class="row"><button class="link" onclick="calendar()">▦ تقویم و ثبت روزهای قبل</button>${id==='e'?'<button class="link" onclick="personalWorkout()">روزهای ورزش من</button>':''}</div><div class="week">${quickDates()}</div>
 ${n?slotsFor(day).map((v,i)=>`<div class="item"><span class="symbol">${id==='p'?'☼☀◒◑☾'[i]||'✦':'✦'}</span><b class="grow">${esc(v.slice(0,-6))}</b><span class="muted" dir="ltr">${fa(v.slice(-5))}</span><div class="row" style="flex-wrap:wrap;justify-content:end">${responseButtons(i,v)}</div></div>`).join(''):'<p>برای این روز نوبتی برنامه‌ریزی نشده است.</p>'}</div></section>
 <aside><div class="panel"><h2>مسیر من</h2><div class="stats"><div><b>🔥 ${fa(streak(me))}</b>روز پیاپی</div><div><b>🏆 ${fa(b)}</b>بهترین رکورد</div></div><div class="between"><b>نشان‌های کمپین</b>${canManageCampaign()?'<button class="link" onclick="badge()">＋ افزودن نشان</button>':''}</div><div class="badges">${badgeCards(b)}</div></div>
-<div class="panel"><div class="between"><h2>اعضای کمپین · ${fa(people().length)} نفر</h2><span class="pill">${fa(pct)}٪ گروه</span></div><small>${date(day,{day:'numeric',month:'long'})} · نوبت‌های انجام‌شده و استریک فعلی</small>${people().map(u=>`<div class="item"><span class="avatar">${esc(s.people[u][0])}</span><b class="grow">${esc(s.people[u])}</b>${fa(hit(u,day))} از ${fa(slotsFor(day,u).length)} <small>🔥 ${fa(streak(u))}</small></div>`).join('')}</div></aside></div><footer class="muted">زمان‌ها به وقت تهران · با تکمیل همهٔ نوبت‌ها یک روز به استریک اضافه می‌شود.</footer>`}</main>`}
+<div class="panel"><div class="between"><h2>اعضای کمپین · ${fa(people().length)} نفر</h2><span class="pill">${fa(pct)}٪ گروه</span></div><small>${date(day,{day:'numeric',month:'long'})} · نوبت‌های انجام‌شده و استریک فعلی</small>${people().map(u=>`<div class="item"><span class="avatar">${esc(s.people[u][0])}</span><div class="grow"><b>${esc(s.people[u])}</b><div class="member-badges">${memberBadges(u)}</div></div><span>${fa(hit(u,day))} از ${fa(slotsFor(day,u).length)}<br><small>🔥 ${fa(streak(u))}</small></span></div>`).join('')}</div></aside></div><footer class="muted">زمان‌ها به وقت تهران · با تکمیل همهٔ نوبت‌ها یک روز به استریک اضافه می‌شود.</footer>`}</main>`}
 function pop(title,html,save){$('modal').innerHTML=`<div class="between"><h2>${title}</h2><button type="button" onclick="$('modal').close()">×</button></div><form id="form">${html}${save?'<button class="primary">ذخیره</button>':''}<p id="error" role="alert"></p></form>`;$('form').onsubmit=e=>{e.preventDefault();save?.()};$('modal').showModal()}
 function msg(v){if($('modal').open){$('error').textContent=v;return}$('toast').hidden=false;$('toast').textContent=v;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,4000)}
 const field=(k,v,max=26)=>`<input id="${k}" required pattern=".*\\S.*" maxlength="${max}" value="${esc(v)}">`,val=k=>$(k).value.trim()
@@ -262,31 +262,31 @@ function badgeOptions(){
  return []
 }
 function slotName(slot){return slot.slice(0,-6)}
-function indicesForBadge(d,rule){
- const slots=slotsFor(d,me)
+function indicesForBadge(d,rule,u=me){
+ const slots=slotsFor(d,u)
  if(!rule.slot)return slots.map((_,i)=>i)
  return slots.flatMap((v,i)=>slotName(v)===rule.slot?[i]:[])
 }
-function countsForBadge(d,rule){
- return indicesForBadge(d,rule).filter(i=>{
-  const value=s.marks[mark(me,d,i)]
+function countsForBadge(d,rule,u=me){
+ return indicesForBadge(d,rule,u).filter(i=>{
+  const value=s.marks[mark(u,d,i)]
   if(rule.option===null)return completed(value)
   if(Array.isArray(value))return rule.custom&&value.includes(rule.option)
   return !rule.custom&&value===rule.option
  }).length
 }
-function badgeProgress(rule,record){
+function badgeProgress(rule,record,u=me){
  if(!rule||rule.metric==='complete')return record
- const prefix=id+'/'+me+'/'
+ const prefix=id+'/'+u+'/'
  const playedDays=[...new Set(Object.keys(s.marks).filter(k=>k.startsWith(prefix)).map(k=>k.split('/')[2]))].filter(d=>d<=today).sort()
- if(rule.metric==='total')return playedDays.reduce((sum,d)=>sum+countsForBadge(d,rule),0)
- if(rule.metric==='totalDays')return playedDays.filter(d=>countsForBadge(d,rule)>0).length
+ if(rule.metric==='total')return playedDays.reduce((sum,d)=>sum+countsForBadge(d,rule,u),0)
+ if(rule.metric==='totalDays')return playedDays.filter(d=>countsForBadge(d,rule,u)>0).length
  let run=0,best=0,previous
  for(const d of playedDays){
-  if(!countsForBadge(d,rule))continue
+  if(!countsForBadge(d,rule,u))continue
   let consecutive=!!previous
   if(previous)for(let next=shift(previous,1);next<d;next=shift(next,1)){
-   if(indicesForBadge(next,rule).length){consecutive=false;break}
+   if(indicesForBadge(next,rule,u).length){consecutive=false;break}
   }
   run=consecutive?run+1:1
   best=Math.max(best,run)
@@ -294,6 +294,19 @@ function badgeProgress(rule,record){
  }
  return best
 }
+function earnedBadges(u){
+ const record=best(u)
+ return c().badges.filter(([, ,target,rule])=>badgeProgress(rule,record,u)>=target)
+}
+function memberBadges(u){
+ const badges=earnedBadges(u)
+ return badges.length?badges.map(([icon,name])=>`<span class="member-badge"><span class="member-badge-icon">${medalContent(icon)}</span>${esc(name)}</span>`).join(''):'<small>هنوز نشانی کسب نشده</small>'
+}
+function reportBadges(u){
+ const badges=earnedBadges(u)
+ return badges.length?'نشان‌های کسب‌شده تا امروز: '+badges.map(([icon,name])=>(badgeImagePattern.test(icon)?'🏅':icon)+' '+name).join('، '):'هنوز نشانی کسب نشده'
+}
+
 function badgeCards(record){
  return c().badges.map(([icon,name,target,rule],index)=>{
   const progress=badgeProgress(rule,record),earned=progress>=target
@@ -392,7 +405,7 @@ function badge(index){
 }
 
 async function copyText(){let t=$('text');t.select();try{await navigator.clipboard.writeText(t.value);msg('کپی شد')}catch{msg(document.execCommand('copy')?'کپی شد':'متن را دستی کپی کنید')}}
-function report(){let days=range(today,7),total=0,planned=0,lines=people().map(u=>{let sum=days.reduce((z,d)=>z+hit(u,d),0),n=days.reduce((z,d)=>z+slotsFor(d,u).length,0);total+=sum;planned+=n;return s.people[u]+' · '+sum+' از '+n+' نوبت · 🔥 '+streak(u)+' روز'}),fmt=d=>date(d,{day:'numeric',month:'long'})
+function report(){let days=range(today,7),total=0,planned=0,lines=people().map(u=>{let sum=days.reduce((z,d)=>z+hit(u,d),0),n=days.reduce((z,d)=>z+slotsFor(d,u).length,0);total+=sum;planned+=n;return s.people[u]+' · '+sum+' از '+n+' نوبت · 🔥 '+streak(u)+' روز\n  🏅 '+reportBadges(u)}),fmt=d=>date(d,{day:'numeric',month:'long'})
 pop('گزارش هفت روز اخیر','<p>گزارش شامل نام و عملکرد اعضاست. قبل از ارسال می‌توانید متن را ویرایش کنید.</p><textarea id="text"></textarea><button type="button" class="primary" onclick="copyText()">کپی پیام</button> '+(navigator.share?'<button type="button" onclick="navigator.share({text:val(\'text\')}).catch(()=>{})">اشتراک‌گذاری</button>':''))
 $('text').value=fa(['📊 '+c().name,fmt(days[0])+' تا '+fmt(today),'پیشرفت گروه‌ تا این لحظه: '+Math.round(100*total/(planned||1))+'٪','مبنای محاسبه، نوبت‌های برنامه‌ریزی‌شدهٔ ۷ روز برای اعضای فعلی است','',...lines].join('\n'))}
 function invite(){if(!online)return pop('دعوت دوستان','<p>این نسخه فقط در همین مرورگر ذخیره می‌شود. برای دعوت واقعی، راهنمای README را در بستهٔ پروژه دنبال کنید.</p>');if(!admin())return pop('دعوت دوستان','<p>لینک را از سازندهٔ گروه بگیرید.</p>');pop('دعوت دوستان','<p>هر کس لینک را داشته باشد می‌تواند عضو شود و سابقهٔ همه را ببیند. فقط خصوصی به اشتراک بگذارید.</p><textarea id="text" readonly dir="ltr"></textarea><button type="button" onclick="copyText()">کپی لینک</button>');$('text').value=location.href.split('#')[0]+'#'+room}
