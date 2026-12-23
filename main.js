@@ -405,9 +405,37 @@ function badge(index){
 }
 
 async function copyText(){let t=$('text');t.select();try{await navigator.clipboard.writeText(t.value);msg('کپی شد')}catch{msg(document.execCommand('copy')?'کپی شد':'متن را دستی کپی کنید')}}
-function report(){let days=range(today,7),total=0,planned=0,lines=people().map(u=>{let sum=days.reduce((z,d)=>z+hit(u,d),0),n=days.reduce((z,d)=>z+slotsFor(d,u).length,0);total+=sum;planned+=n;return s.people[u]+' · '+sum+' از '+n+' نوبت · 🏆 بهترین استریک: '+best(u)+' روز\n  🏅 '+reportBadges(u)}),fmt=d=>date(d,{day:'numeric',month:'long'})
-pop('گزارش هفت روز اخیر','<p>گزارش شامل نام و عملکرد اعضاست. قبل از ارسال می‌توانید متن را ویرایش کنید.</p><textarea id="text"></textarea><button type="button" class="primary" onclick="copyText()">کپی پیام</button> '+(navigator.share?'<button type="button" onclick="navigator.share({text:val(\'text\')}).catch(()=>{})">اشتراک‌گذاری</button>':''))
-$('text').value=fa(['📊 '+c().name,fmt(days[0])+' تا '+fmt(today),'پیشرفت گروه‌ تا این لحظه: '+Math.round(100*total/(planned||1))+'٪','مبنای محاسبه، نوبت‌های برنامه‌ریزی‌شدهٔ ۷ روز برای اعضای فعلی است','',...lines].join('\n'))}
+function reportText(value){
+ return String(value).replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'')
+}
+function rtlReportLine(value){return '\u200f\u2067'+reportText(value)+'\u2069'}
+function reportName(value){return '\u200f\u2068'+reportText(value)+'\u2069'}
+function report(){
+ const days=range(today,7)
+ let total=0,planned=0
+ const lines=people().map(u=>{
+  const sum=days.reduce((z,d)=>z+hit(u,d),0)
+  const count=days.reduce((z,d)=>z+slotsFor(d,u).length,0)
+  total+=sum
+  planned+=count
+  return [
+   reportName(s.people[u]),
+   rtlReportLine('ثبت‌ها: '+fa(sum)+' از '+fa(count)+' نوبت'),
+   rtlReportLine('🏆 بهترین استریک: '+fa(best(u))+' روز'),
+   rtlReportLine('🏅 '+reportBadges(u)),
+  ].join('\n')
+ })
+ const format=d=>date(d,{day:'numeric',month:'long'})
+ pop('گزارش هفت روز اخیر','<p>گزارش شامل نام و عملکرد اعضاست. قبل از ارسال می‌توانید متن را ویرایش کنید.</p><textarea id="text" dir="rtl"></textarea><button type="button" class="primary" onclick="copyText()">کپی پیام</button> '+(navigator.share?'<button type="button" onclick="navigator.share({text:val(\'text\')}).catch(()=>{})">اشتراک‌گذاری</button>':''))
+ const heading=[
+  '📊 '+c().name,
+  format(days[0])+' تا '+format(today),
+  'پیشرفت گروه‌ تا این لحظه: '+fa(Math.round(100*total/(planned||1)))+'٪',
+  'مبنای محاسبه، نوبت‌های برنامه‌ریزی‌شدهٔ ۷ روز برای اعضای فعلی است'
+ ].map(rtlReportLine)
+ $('text').value=heading.join('\n')+'\n\n'+lines.join('\n\n')
+}
+
 function invite(){if(!online)return pop('دعوت دوستان','<p>این نسخه فقط در همین مرورگر ذخیره می‌شود. برای دعوت واقعی، راهنمای README را در بستهٔ پروژه دنبال کنید.</p>');if(!admin())return pop('دعوت دوستان','<p>لینک را از سازندهٔ گروه بگیرید.</p>');pop('دعوت دوستان','<p>هر کس لینک را داشته باشد می‌تواند عضو شود و سابقهٔ همه را ببیند. فقط خصوصی به اشتراک بگذارید.</p><textarea id="text" readonly dir="ltr"></textarea><button type="button" onclick="copyText()">کپی لینک</button>');$('text').value=location.href.split('#')[0]+'#'+room}
 async function rpc(op,p){let {data,error}=await db.rpc('hamrah',{r:room,op,p});if(error)throw error;s=data}
 async function change(op,p){
